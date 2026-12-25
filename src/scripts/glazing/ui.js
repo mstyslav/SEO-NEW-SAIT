@@ -327,7 +327,9 @@ function init(root) {
     const { color, handle, lock, stopper, overlap, seal, jamb } = state;
     return { color, handle, lock, stopper, overlap, seal, jamb, rails: sliding?.tracks ?? 3 };
   };
-  const nodeList = () => ['corner', 'track', 'joint', 'handle', 'stopper'].filter((n) => n !== 'stopper' || state.stopper !== 'none');
+  // Only the joints of what is chosen: no fixator node without one, no handle node without a handle or lock.
+  const nodeList = () => ['corner', 'track', 'joint', 'handle', 'stopper']
+    .filter((n) => (n !== 'stopper' || state.stopper !== 'none') && (n !== 'handle' || state.handle !== 'none' || state.lock !== 'none'));
   const nodeViewer = async () => {
     if (nodes) return nodes;
     const [{ createNodes }, { PROFILE_COLORS }] = await Promise.all([import('./nodes.js'), import('./scene.js')]);
@@ -412,6 +414,9 @@ function init(root) {
     document.getElementById('gz-print')?.remove();
     document.body.classList.remove('gz-offer-open');
   };
+  // The supplier as printed on the company's offer blank (owner 2026-12-25: the offer goes to
+  // customers as is). Kept in the script, not in the page HTML, so search engines do not index it.
+  const SUPPLIER = ['ФОП Гожда Марія Олегівна', 'IBAN UA833220010000026004340123239', 'ІПН/ЄДРПОУ 3611605627'];
   const openOffer = async () => {
     closeOffer();
     $('[data-viewport]').classList.remove('gz-full');
@@ -438,12 +443,16 @@ function init(root) {
       ...(sliding ? ['lock', 'stopper', 'overlap', 'seal', 'jamb'].map((key) => `${T.hw[key]}: ${T.hwValues[key][state[key]]}`) : [])
     ].join('; ');
     const installUah = result.installationUah;
+    // Rows and their order follow the company's blank; sizes go into the first row, because the
+    // scheme has a page of its own.
     const rows = [
-      row(O.general, `${T.product_name}, ${T.shapes[state.shape].toLowerCase()} (${T.envs[state.env]})`),
-      ...walls.map((w) => row(result.walls.length > 1 ? T.wallNames[w.id] : O.construction, `${wallLine(w)} · ${w.price.areaM2.toFixed(2)} m²`)),
+      row(O.general, [`${T.product_name}, ${T.shapes[state.shape].toLowerCase()} (${T.envs[state.env]})`,
+        ...walls.map((w) => `${result.walls.length > 1 ? `${T.wallNames[w.id]}: ` : ''}${wallLine(w)} · ${w.price.areaM2.toFixed(2)} m²`)].join('<br>')),
       row(O.material, O.materialValue),
       row(O.colour, T.colors[state.color]),
       row(O.filling, filling),
+      row(O.matting, state.glass === 'satin' ? O.matted : O.noMatting),
+      row(O.coating, O.noCoating),
       row(O.framing, `${O.profile}, ${T.colors[state.color]}`),
       row(O.extras, extras),
       row(O.cost, result.priced ? both(result.productUah) : T.request),
@@ -465,7 +474,7 @@ function init(root) {
         const viewer = await nodeViewer();
         for (const name of nodeList()) pictures[name] = viewer.snapshot(name, nodeOptions());
         joints = Object.entries(pictures).map(([name, { keys, image }]) =>
-          `<figure class="gz-offer-node"><img alt="${T.nodes[name]}" src="${image}"><figcaption><b>${T.nodes[name]}</b><ol>${keys.map((k) => `<li>${T.parts[k]}</li>`).join('')}</ol>${T.how[name] ? `<p>${T.how[name]}</p>` : ''}</figcaption></figure>`).join('');
+          `<figure class="gz-offer-node"><img alt="${T.nodes[name]}" src="${image}"><figcaption><b>${T.nodes[name]}</b><ol>${keys.map((k) => `<li>${T.parts[k]}</li>`).join('')}</ol></figcaption>${T.how[name] ? `<p>${T.how[name]}</p>` : ''}</figure>`).join('');
       } catch (error) {
         console.warn('Joint pictures unavailable', error);
         pictures = {};
@@ -473,7 +482,7 @@ function init(root) {
     }
     // Cards of the chosen hardware: how each part itself looks.
     let products = '';
-    if (sliding && pictures.handle) {
+    if (sliding && pictures.joint) {
       const viewer = await nodeViewer();
       const card = (title, value, name, closer) => `<figure><img alt="${title}" src="${viewer.snapshot(name, nodeOptions(), 0, { labels: false, closer }).image}"><figcaption><b>${title}:</b> ${value}</figcaption></figure>`;
       products = [
@@ -495,10 +504,9 @@ function init(root) {
         <h1>${O.title}</h1>
         <p class="gz-offer-name">${T.product_name} — ${[...new Set(walls.map(systemName))].join(', ')}</p>
         <p class="gz-offer-number">${O.calculation} № ${number}</p>
-        <div class="gz-offer-client"><span>${T.client}:</span><span>${T.object}:</span></div>
-        <table class="gz-offer-kp">${rows.join('')}<tr class="gz-offer-total"><th>${O.total}<small>${state.installation ? T.withExtra : T.excluded}</small></th><td>${total}</td></tr></table>
-        <p class="gz-offer-valid">${O.valid}</p>
-      `)}
+        <table class="gz-offer-kp">${rows.join('')}<tr class="gz-offer-total"><th>${O.total}<small>${[state.installation ? T.withExtra : T.excluded, result.hardware.pending.length ? T.hwPending : ''].filter(Boolean).join('; ')}</small></th><td>${total}</td></tr>
+        <tr><td colspan="2" class="gz-offer-valid">${O.valid}</td></tr></table>
+      `, 'is-blank is-first')}
       ${page(`
         <h2>${O.scheme}</h2><div class="gz-offer-scheme">${drawings()}</div>
         ${render}
@@ -516,7 +524,7 @@ function init(root) {
         <h3>${O.includesTitle}:</h3>${list([...O.includes.slice(0, 4), ...(state.installation ? O.includesInstall : []), ...O.includes.slice(4)])}
         <h3>${O.excludesTitle}:</h3>${list([...O.excludes, ...(state.installation ? [] : [O.excludesInstall]), O.excludesDelivery])}
         <h3>${O.termTitle}:</h3>${list([O.term])}
-        <h3>${O.supplier}:</h3><p>&nbsp;</p><p>&nbsp;</p><p>&nbsp;</p>
+        <h3>${O.supplier}:</h3>${SUPPLIER.map((line) => `<p>${line}</p>`).join('')}
         <p class="gz-offer-agreed">${O.advance} № ${number} ${O.amount}: ______________________</p>
         ${paid(O.paid)}${paid(O.received)}
         <p class="gz-offer-agreed">${O.balance} № ${number} ${O.amount}: ______________________</p>

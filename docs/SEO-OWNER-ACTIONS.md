@@ -81,7 +81,7 @@ Open owner actions:
 ## Frameless glazing configurator (R-085)
 
 - [ ] Hardware prices (USD per piece) still missing in `src/pricing/configs/glazing-hardware.json`: solid knob Ø32, ring knob Ø45, stainless disc Ø45, bar 450, bar 600, latch, key lock, 25 mm overlap. Confirm which handle types are really supplied. Set on 2026-12-25: fixator short/long $25 per piece, counted as two per sliding wall (left and right, per the assembly scheme; confirm), second profile between sashes $30 per joint. Missing ones show "price to be confirmed" and add nothing.
-- [ ] Configurator surcharges to confirm (`src/pricing/configs/glazing-finishes.json`): bronze/graphite +60 USD/m2, matting +25, RAL painted profile +25. Offer: may the supplier name, IBAN and tax ID be published on the public site and repository? Offer numbers from the website use the time of day, not the CRM counter.
+- [ ] Configurator surcharges to confirm (`src/pricing/configs/glazing-finishes.json`): bronze/graphite +60 USD/m2, matting +25, RAL painted profile +25. Supplier name, IBAN and tax ID are printed on the offer (owner approved publishing them, 2026-12-25). Offer numbers from the website use the time of day, not the CRM counter.
 - [ ] Configurator, confirm: SLIDING SLIM stays at 900 mm per sash (catalog limit); catalog pages of SLIDING NEXT still say 1100 mm while the configurator allows 1200 mm; how the supplier's details should reach the offer (they are not published in the public site code).
 0. ATRIUM and MOMENTUM in the configurator: confirm size and sash limits and give tariffs (now price on request). Confirm the offer terms (14 days, 2 years warranty).
 1. Deployed 2026-12-25 with owner approval. Review it on a real phone and send remarks.
