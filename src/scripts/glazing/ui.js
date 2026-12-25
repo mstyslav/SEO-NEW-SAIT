@@ -362,8 +362,7 @@ function init(root) {
 
   const hwPrice = (key, value) => {
     const usd = rates.hardware[key]?.usd[value];
-    const price = usd === 0 ? T.hwIncluded : usd == null ? T.hwAsk : `+ ${money(Math.round(usd * rates.usdRateUah))} / шт`;
-    return rates.hardware[key]?.per === 'side' && usd !== 0 ? `${price} · ${T.perOpening}` : price;
+    return usd === 0 ? T.hwIncluded : usd == null ? T.hwAsk : `+ ${money(Math.round(usd * rates.usdRateUah))} / шт`;
   };
   const infoBox = $('[data-infobox]');
   const closeInfo = () => { infoBox.hidden = true; document.body.classList.remove('gz-offer-open'); };
@@ -373,7 +372,7 @@ function init(root) {
     document.body.classList.add('gz-offer-open');
     $('[data-info-title]').textContent = T.hw[key];
     const list = $('[data-info-list]');
-    list.innerHTML = Object.keys(names).map((value) => `<article aria-current="${state[key] === value}"><div class="gz-info__pic" data-pic="${value}"></div><div><h3>${names[value]}</h3><p>${T.hwInfo[key][value]}</p><p class="gz-info__price">${hwPrice(key, value)}</p><button type="button" class="button button--mint" data-pick="${value}">${state[key] === value ? T.chosen : T.choose}</button></div></article>`).join('');
+    list.innerHTML = Object.keys(names).map((value) => `<article aria-current="${state[key] === value}"><div class="gz-info__pic" data-pic="${value}"></div><div><h3>${names[value]}</h3><p>${T.hwInfo[key][value]}</p>${key === 'stopper' ? '' : `<p class="gz-info__price">${hwPrice(key, value)}</p>`}<button type="button" class="button button--mint" data-pick="${value}">${state[key] === value ? T.chosen : T.choose}</button></div></article>`).join('');
     list.dataset.key = key;
     try {
       const viewer = await nodeViewer();
