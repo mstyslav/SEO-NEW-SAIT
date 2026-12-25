@@ -1,0 +1,304 @@
+---
+// 3D configurator of frameless glazing (/bezramne-configurator/ + /ru/). Rules and price live in
+// src/scripts/glazing/model.js, the picture in src/scripts/glazing/scene.js (three.js, loaded lazily).
+import tariffs from '../../pricing/tariffs.json';
+import framelessConfig from '../../pricing/configs/frameless-glazing.json';
+import { USD_UAH } from '../../pricing/currency';
+import { SYSTEMS, LIMITS, TYPES, OPENINGS } from '../../scripts/glazing/model.js';
+import { localizedPath } from '../../i18n/helpers';
+
+interface Props { locale: 'uk' | 'ru' }
+const { locale } = Astro.props;
+const lp = (path: string) => localizedPath(path, locale);
+
+const tariff = tariffs.categories.frameless_glazing;
+const opening = framelessConfig.fields.find((f) => f.id === 'opening')!.options!;
+const multiplier = (value: string) => opening.find((o) => o.value === value)!.multiplier;
+const rates = {
+  productUsdM2: tariff.productUsdM2,
+  installationUsdM2: tariff.installationUsdM2,
+  usdRateUah: USD_UAH,
+  multipliers: { folding: multiplier('folding'), sliding: multiplier('sliding') }
+};
+
+const T = {
+  uk: {
+    viewer: '3D-візуалізація вашого скління', loading: 'Завантаження 3D…', noGl: '3D недоступне на цьому пристрої. Креслення та розрахунок працюють.',
+    tab3d: '3D', tabDrawing: 'Креслення', open: 'Відкрити', close: 'Закрити', dims: 'Розміри',
+    views: { angle: 'Перспектива', outside: 'Зовні', inside: 'Зсередини', side: 'Збоку', top: 'Зверху', detail: 'Деталь' },
+    moods: { day: 'День', evening: 'Вечір', studio: 'Студія' },
+    hint: 'Поверніть модель пальцем або мишею, двома пальцями чи коліщатком — масштаб. Торкніться стулки, щоб відкрити.',
+    s1: 'Конструкція', s2: 'Розміри', s3: 'Комплектація', s4: 'Підсумок',
+    types: { sliding: 'Розсувна', folding: 'Складна', guillotine: 'Гільйотинна' },
+    system: 'Система', side: 'Куди відкривається', openings: { left: 'Ліворуч', center: 'Від центру', right: 'Праворуч' }, sideNote: 'Сторони вказані, якщо дивитися з вулиці.', included: 'так',
+    width: 'Ширина, мм', height: 'Висота, мм', sashes: 'Кількість стулок', modules: 'Кількість модулів', sashWidth: 'Ширина стулки ≈',
+    glass: 'Скло', glasses: { clear: 'Прозоре', graphite: 'Графіт', bronze: 'Бронза', satin: 'Сатин' },
+    color: 'Колір профілю', colors: { '7016': 'Антрацит RAL 7016', '9005': 'Чорний RAL 9005', '9016': 'Білий RAL 9016', anodized: 'Анодований алюміній' },
+    handle: 'Ручка', handles: { knob: 'Кнопка-кільце', bar: 'Ручка-скоба', none: 'Без ручки' },
+    optionsNote: 'Тонування, колір і фурнітура уточнюються менеджером і можуть змінити вартість.',
+    install: 'Монтаж', yes: 'Додати монтаж',
+    area: 'Площа', product: 'Конструкція', installation: 'Монтаж', total: 'Орієнтовна вартість', request: 'За запитом', none: 'Не вибрано',
+    requestNote: 'Для цієї системи вартість рахує інженер після уточнення розмірів. Надішліть заявку — відповімо з пропозицією.',
+    disclaimer: 'Попередній розрахунок не є офертою. Фінальна вартість підтверджується після заміру та перевірки технічного завдання. Доставка рахується окремо.',
+    pdf: 'Завантажити КП (PDF)', pdfBusy: 'Готуємо…', share: 'Копіювати посилання', shared: 'Посилання скопійовано', add: 'Додати в проєкт', added: 'Додано в проєкт.', openCart: 'Відкрити',
+    notes: {
+      width: `Ширина обмежена діапазоном ${LIMITS.minWidth}–${LIMITS.maxWidth} мм.`,
+      height: 'Висоту змінено під можливості обраної системи.',
+      center: 'Для такої ширини стулки паркуються в обидва боки (від центру).',
+      split: 'Такий проріз ділимо на секції — інженер уточнить схему.'
+    },
+    spec: { sliding: 'розсувна', folding: 'складна', guillotine: 'гільйотинна' }, tracks: 'Напрямні', glassMm: 'Товщина скла', sill: 'мм',
+    formTitle: 'Надіслати заявку з цим проєктом', formText: 'Отримаєте пропозицію з обраною конфігурацією. Заміри та попередній розрахунок — без зобов’язань.',
+    name: 'Ім’я', phone: 'Телефон', city: 'Місто', comment: 'Коментар', sizesOwn: 'Це мої точні розміри', sizesMeasure: 'Потрібен замір / розміри приблизні',
+    consent: 'Погоджуюсь із', policy: 'політикою конфіденційності', send: 'Надіслати заявку',
+    printTitle: 'Комерційна пропозиція (попередня)', printDate: 'Дата', printLink: 'Посилання на проєкт', front: 'Вигляд зсередини', persp: 'Перспектива', drawing: 'Креслення (вигляд з вулиці)', product_name: 'Безрамне скління'
+  },
+  ru: {
+    viewer: '3D-визуализация вашего остекления', loading: 'Загрузка 3D…', noGl: '3D недоступно на этом устройстве. Чертёж и расчёт работают.',
+    tab3d: '3D', tabDrawing: 'Чертёж', open: 'Открыть', close: 'Закрыть', dims: 'Размеры',
+    views: { angle: 'Перспектива', outside: 'Снаружи', inside: 'Изнутри', side: 'Сбоку', top: 'Сверху', detail: 'Деталь' },
+    moods: { day: 'День', evening: 'Вечер', studio: 'Студия' },
+    hint: 'Поворачивайте модель пальцем или мышью, двумя пальцами или колёсиком — масштаб. Коснитесь створки, чтобы открыть.',
+    s1: 'Конструкция', s2: 'Размеры', s3: 'Комплектация', s4: 'Итог',
+    types: { sliding: 'Раздвижная', folding: 'Складная', guillotine: 'Гильотинная' },
+    system: 'Система', side: 'Куда открывается', openings: { left: 'Влево', center: 'От центра', right: 'Вправо' }, sideNote: 'Стороны указаны, если смотреть с улицы.', included: 'да',
+    width: 'Ширина, мм', height: 'Высота, мм', sashes: 'Количество створок', modules: 'Количество модулей', sashWidth: 'Ширина створки ≈',
+    glass: 'Стекло', glasses: { clear: 'Прозрачное', graphite: 'Графит', bronze: 'Бронза', satin: 'Сатин' },
+    color: 'Цвет профиля', colors: { '7016': 'Антрацит RAL 7016', '9005': 'Чёрный RAL 9005', '9016': 'Белый RAL 9016', anodized: 'Анодированный алюминий' },
+    handle: 'Ручка', handles: { knob: 'Кнопка-кольцо', bar: 'Ручка-скоба', none: 'Без ручки' },
+    optionsNote: 'Тонировка, цвет и фурнитура уточняются менеджером и могут изменить стоимость.',
+    install: 'Монтаж', yes: 'Добавить монтаж',
+    area: 'Площадь', product: 'Конструкция', installation: 'Монтаж', total: 'Ориентировочная стоимость', request: 'По запросу', none: 'Не выбрано',
+    requestNote: 'Для этой системы стоимость считает инженер после уточнения размеров. Отправьте заявку — ответим с предложением.',
+    disclaimer: 'Предварительный расчёт не является офертой. Финальная стоимость подтверждается после замера и проверки технического задания. Доставка считается отдельно.',
+    pdf: 'Скачать КП (PDF)', pdfBusy: 'Готовим…', share: 'Копировать ссылку', shared: 'Ссылка скопирована', add: 'Добавить в проект', added: 'Добавлено в проект.', openCart: 'Открыть',
+    notes: {
+      width: `Ширина ограничена диапазоном ${LIMITS.minWidth}–${LIMITS.maxWidth} мм.`,
+      height: 'Высота изменена под возможности выбранной системы.',
+      center: 'При такой ширине створки паркуются в обе стороны (от центра).',
+      split: 'Такой проём делим на секции — инженер уточнит схему.'
+    },
+    spec: { sliding: 'раздвижная', folding: 'складная', guillotine: 'гильотинная' }, tracks: 'Направляющие', glassMm: 'Толщина стекла', sill: 'мм',
+    formTitle: 'Отправить заявку с этим проектом', formText: 'Получите предложение с выбранной конфигурацией. Замеры и предварительный расчёт — без обязательств.',
+    name: 'Имя', phone: 'Телефон', city: 'Город', comment: 'Комментарий', sizesOwn: 'Это мои точные размеры', sizesMeasure: 'Нужен замер / размеры примерные',
+    consent: 'Соглашаюсь с', policy: 'политикой конфиденциальности', send: 'Отправить заявку',
+    printTitle: 'Коммерческое предложение (предварительное)', printDate: 'Дата', printLink: 'Ссылка на проект', front: 'Вид изнутри', persp: 'Перспектива', drawing: 'Чертёж (вид с улицы)', product_name: 'Безрамное остекление'
+  }
+}[locale];
+
+const swatches = { glass: { clear: '#d9eeec', graphite: '#4a5157', bronze: '#a57d55', satin: '#e9eeee' }, color: { '7016': '#383e42', '9005': '#101113', '9016': '#f4f5f1', anodized: '#b9bdc0' } };
+---
+<section class="gz" data-gz data-locale={locale} data-rates={JSON.stringify(rates)} data-t={JSON.stringify(T)}>
+  <div class="gz-stage">
+    <div class="gz-tabs" role="tablist">
+      <button type="button" role="tab" aria-selected="true" data-tab="3d">{T.tab3d}</button>
+      <button type="button" role="tab" aria-selected="false" data-tab="drawing">{T.tabDrawing}</button>
+      <div class="gz-moods">
+        {Object.entries(T.moods).map(([k, v]) => <button type="button" data-mood={k} aria-pressed={k === 'day' ? 'true' : 'false'}>{v}</button>)}
+      </div>
+    </div>
+    <div class="gz-viewport">
+      <div class="gz-canvas" data-canvas role="img" aria-label={T.viewer}><p data-loading>{T.loading}</p></div>
+      <div class="gz-drawing" data-drawing hidden></div>
+      <div class="gz-overlay" data-overlay>
+        <button type="button" class="gz-open" data-open aria-pressed="false">{T.open}</button>
+        <button type="button" data-dims aria-pressed="true">{T.dims}</button>
+      </div>
+    </div>
+    <div class="gz-views" data-views>
+      {Object.entries(T.views).map(([k, v]) => <button type="button" data-view={k}>{v}</button>)}
+    </div>
+    <p class="gz-hint">{T.hint}</p>
+  </div>
+
+  <div class="gz-panel">
+    <section class="gz-step">
+      <h2><b>01</b>{T.s1}</h2>
+      <div class="gz-seg">
+        {TYPES.map((t) => <button type="button" data-set="type" data-value={t}>{T.types[t as keyof typeof T.types]}</button>)}
+      </div>
+      <label class="gz-label" for="gz-system">{T.system}</label>
+      <select id="gz-system" data-system>
+        {SYSTEMS.map((s) => <option value={s.id} data-type={s.type}>{s.name}</option>)}
+      </select>
+      <p class="gz-facts" data-facts></p>
+      <div data-opening-block>
+        <span class="gz-label">{T.side}</span>
+        <div class="gz-seg">
+          {OPENINGS.map((o) => <button type="button" data-set="opening" data-value={o}>{T.openings[o as keyof typeof T.openings]}</button>)}
+        </div>
+        <p class="gz-small">{T.sideNote}</p>
+      </div>
+    </section>
+
+    <section class="gz-step">
+      <h2><b>02</b>{T.s2}</h2>
+      {(['width', 'height'] as const).map((id) => (
+        <div class="gz-size">
+          <label class="gz-label" for={`gz-${id}`}>{T[id]}</label>
+          <input id={`gz-${id}`} type="number" inputmode="numeric" step="10" data-num={id} />
+          <input type="range" step="50" min={id === 'width' ? LIMITS.minWidth : LIMITS.minHeight} max={id === 'width' ? LIMITS.maxWidth : 3500} data-range={id} aria-label={T[id]} />
+        </div>
+      ))}
+      <div class="gz-count">
+        <span class="gz-label" data-count-label>{T.sashes}</span>
+        <div class="gz-stepper">
+          <button type="button" data-count="-1" aria-label="−">−</button>
+          <output data-sashes></output>
+          <button type="button" data-count="1" aria-label="+">+</button>
+        </div>
+      </div>
+      <p class="gz-small">{T.sashWidth} <b data-sash-width></b> {T.sill}</p>
+      <p class="gz-note" data-notes role="status" hidden></p>
+    </section>
+
+    <section class="gz-step">
+      <h2><b>03</b>{T.s3}</h2>
+      {(['glass', 'color'] as const).map((group) => (
+        <>
+          <span class="gz-label">{T[group]}: <em data-current={group}></em></span>
+          <div class="gz-swatches">
+            {Object.entries(group === 'glass' ? T.glasses : T.colors).map(([k, v]) => (
+              <button type="button" data-set={group} data-value={k} title={v} aria-label={v} style={`--swatch:${(swatches[group] as Record<string, string>)[k]}`}></button>
+            ))}
+          </div>
+        </>
+      ))}
+      <span class="gz-label">{T.handle}</span>
+      <div class="gz-seg">
+        {Object.entries(T.handles).map(([k, v]) => <button type="button" data-set="handle" data-value={k}>{v}</button>)}
+      </div>
+      <label class="gz-check"><input type="checkbox" data-install checked />{T.yes}</label>
+      <p class="gz-small">{T.optionsNote}</p>
+    </section>
+
+    <section class="gz-step gz-summary">
+      <h2><b>04</b>{T.s4}</h2>
+      <dl>
+        <div><dt>{T.area}</dt><dd data-area></dd></div>
+        <div><dt>{T.product}</dt><dd data-product-price></dd></div>
+        <div><dt>{T.installation}</dt><dd data-installation></dd></div>
+      </dl>
+      <div class="gz-total"><span>{T.total}</span><strong data-total aria-live="polite"></strong></div>
+      <p class="gz-small" data-request-note hidden>{T.requestNote}</p>
+      <div class="gz-actions">
+        <a class="button button--mint" href="#gz-request">{T.send}</a>
+        <button type="button" class="button button--outline" data-pdf>{T.pdf}</button>
+        <button type="button" class="button button--outline" data-share>{T.share}</button>
+        <button type="button" class="button button--outline" data-project>{T.add}</button>
+      </div>
+      <p class="gz-small" data-status role="status" hidden></p>
+      <p class="gz-small">{T.disclaimer}</p>
+    </section>
+  </div>
+
+  <form id="gz-request" class="gz-form" data-lead-form data-success-url="/thank-you/">
+    <div class="gz-form__intro">
+      <h2>{T.formTitle}</h2>
+      <p>{T.formText}</p>
+    </div>
+    <input type="hidden" name="locale" value={locale} />
+    <input type="hidden" name="page" value={lp('/bezramne-configurator/')} />
+    <input type="hidden" name="product" value={T.product_name} />
+    <input type="hidden" name="configuration" data-field-config />
+    <input type="hidden" name="estimatedPrice" data-field-price />
+    <label>{T.name}<input name="name" type="text" autocomplete="name" required /></label>
+    <label>{T.phone}<input name="phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="+38" required /></label>
+    <label>{T.city}<input name="city" type="text" autocomplete="address-level2" /></label>
+    <label class="gz-wide">{T.comment}<textarea name="comment" rows="3"></textarea></label>
+    <div class="gz-wide gz-radios">
+      <label><input type="radio" name="gz-sizes" data-sizes value="own" />{T.sizesOwn}</label>
+      <label><input type="radio" name="gz-sizes" data-sizes value="measure" checked />{T.sizesMeasure}</label>
+    </div>
+    <label class="gz-wide gz-check"><input name="consent" value="accepted" type="checkbox" required /><span>{T.consent} <a href={lp('/privacy-policy/')}>{T.policy}</a>.</span></label>
+    <button class="button button--mint" type="submit">{T.send}</button>
+    <p class="gz-wide" data-form-status hidden role="status"></p>
+  </form>
+</section>
+
+<script>
+  import '../../scripts/glazing/ui.js';
+</script>
+
+<style is:global>
+  .gz{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(320px,1fr);gap:24px;align-items:start;color:#17201c}
+  .gz [hidden]{display:none!important}
+  .gz button,.gz select,.gz input,.gz textarea{font:inherit}
+  .gz-stage{position:sticky;top:12px;min-width:0}
+  .gz-viewport{position:relative;height:min(68vh,660px);min-height:360px;border-radius:18px;overflow:hidden;background:linear-gradient(#dfeaf2,#eef1ec);box-shadow:0 18px 50px rgba(12,32,24,.16)}
+  .gz-canvas,.gz-drawing{position:absolute;inset:0}
+  .gz-canvas canvas{display:block;width:100%;height:100%;cursor:grab}
+  .gz-canvas p{position:absolute;inset:0;display:grid;place-items:center;margin:0;padding:24px;text-align:center}
+  .gz-drawing{background:#fff;display:grid;place-items:center;padding:12px}
+  .gz-drawing svg{width:100%;height:100%}
+  .gz-overlay{position:absolute;left:12px;bottom:12px;display:flex;gap:8px}
+  .gz-tabs,.gz-views{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+  .gz-views{margin:10px 0 0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .gz-moods{margin-left:auto;display:flex;gap:6px}
+  .gz-tabs button,.gz-views button,.gz-overlay button,.gz-seg button,.gz-stepper button{border:1px solid #d5ddd9;background:#fff;color:#17201c;border-radius:999px;padding:8px 14px;cursor:pointer;font-size:13px;font-weight:600;white-space:nowrap}
+  .gz-tabs button[aria-selected="true"],.gz-tabs button[aria-pressed="true"],.gz-seg button[aria-pressed="true"]{background:#07583a;border-color:#07583a;color:#fff}
+  .gz-overlay button{box-shadow:0 4px 14px rgba(0,0,0,.18)}
+  .gz-overlay .gz-open{background:#07583a;border-color:#07583a;color:#fff;padding:10px 22px;font-size:14px}
+  .gz-overlay button[data-dims][aria-pressed="false"]{opacity:.65}
+  .gz-hint{font-size:12px;color:#6a746f;margin:8px 0 0}
+  .gz-panel{display:grid;gap:14px;min-width:0}
+  .gz-step{border:1px solid #e1e7e4;border-radius:16px;padding:18px;background:#fff}
+  .gz .gz-step h2{display:flex;gap:10px;align-items:center;font-size:18px;letter-spacing:0;margin:0 0 14px;line-height:1.2}
+  .gz-step h2 b{font-size:12px;color:#07583a;background:#edf8f2;border-radius:8px;padding:5px 8px}
+  .gz-seg{display:flex;flex-wrap:wrap;gap:6px}
+  .gz-label{display:block;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#59635e;margin:14px 0 8px}
+  .gz-label em{font-style:normal;text-transform:none;letter-spacing:0;color:#17201c}
+  .gz-step h2 + .gz-label,.gz-step h2 + .gz-size .gz-label{margin-top:0}
+  .gz select,.gz-size input[type=number]{width:100%;border:1px solid #cfd8d4;border-radius:10px;padding:10px 12px;background:#fff;color:#17201c}
+  .gz-size input[type=range]{width:100%;accent-color:#07583a;margin:10px 0 0}
+  .gz-facts,.gz-small{font-size:12px;color:#6a746f;margin:8px 0 0;line-height:1.5}
+  .gz-note{font-size:13px;background:#fff6e5;border-radius:10px;padding:10px 12px;margin:10px 0 0}
+  .gz-count{display:flex;justify-content:space-between;align-items:center;margin-top:12px}
+  .gz-count .gz-label{margin:0}
+  .gz-stepper{display:flex;align-items:center;gap:12px}
+  .gz-stepper button{width:38px;height:38px;padding:0;font-size:18px}
+  .gz-stepper button:disabled{opacity:.35;cursor:default}
+  .gz-stepper output{min-width:24px;text-align:center;font-weight:800;font-size:18px}
+  .gz-swatches{display:flex;gap:10px}
+  .gz-swatches button{width:38px;height:38px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #cfd8d4;background:var(--swatch);cursor:pointer}
+  .gz-swatches button[aria-pressed="true"]{box-shadow:0 0 0 3px #07583a}
+  .gz-check{display:flex!important;gap:10px;align-items:flex-start;margin-top:14px;font-size:14px}
+  .gz-check input{width:18px;height:18px;flex:none;accent-color:#07583a}
+  .gz-summary dl{margin:0}
+  .gz-summary dl div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid #edf0ee;font-size:14px}
+  .gz-summary dd{margin:0;font-weight:700;text-align:right}
+  .gz-total{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:14px 0}
+  .gz-total strong{font-size:26px;color:#07583a;text-align:right;white-space:nowrap}
+  .gz-actions{display:grid;gap:8px}
+  .gz-actions .button{justify-content:center;text-align:center;width:100%;cursor:pointer}
+  .gz-form{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;background:#f4f7f5;border-radius:18px;padding:24px;scroll-margin-top:16px}
+  .gz-form__intro,.gz-wide{grid-column:1/-1}
+  .gz .gz-form h2{margin:0 0 6px;font-size:24px;letter-spacing:0;line-height:1.2}
+  .gz-form p{margin:0}
+  .gz-form label{display:grid;gap:6px;font-size:13px;font-weight:600;align-content:start}
+  .gz-form input:not([type=checkbox]):not([type=radio]),.gz-form textarea{width:100%;border:1px solid #cfd8d4;border-radius:10px;padding:11px 12px;background:#fff;color:#17201c}
+  .gz-radios{display:flex;flex-wrap:wrap;gap:18px}
+  .gz-radios label{display:flex;gap:8px;align-items:center}
+  .gz-form > button{justify-self:start;cursor:pointer}
+  #gz-print{display:none}
+  @media (max-width:900px){
+    .gz{grid-template-columns:minmax(0,1fr)}
+    .gz-stage{position:static}
+    .gz-viewport{height:46vh;min-height:300px}
+    .gz-form{grid-template-columns:minmax(0,1fr);padding:18px}
+  }
+  @media print{
+    html:has(body.gz-printing),body.gz-printing{background:#fff!important;min-height:0!important}
+    body.gz-printing > *:not(#gz-print){display:none!important}
+    body.gz-printing #gz-print{display:block;color:#17201c;font-size:12px}
+    #gz-print h1{font-size:20px;margin:0 0 2px;color:#17201c}
+    #gz-print header{display:flex;justify-content:space-between;gap:16px;border-bottom:3px solid #07583a;padding-bottom:10px;margin-bottom:12px}
+    #gz-print img{width:100%;border-radius:8px;margin-bottom:8px;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+    #gz-print .gz-print-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;break-inside:avoid}
+    #gz-print table{width:100%;border-collapse:collapse;margin:8px 0;break-inside:avoid}
+    #gz-print td{border-bottom:1px solid #ddd;padding:5px 0}
+    #gz-print td + td{text-align:right;font-weight:700}
+    #gz-print svg{width:100%;height:auto;max-height:110mm;break-inside:avoid}
+    @page{size:A4;margin:12mm}
+  }
+</style>

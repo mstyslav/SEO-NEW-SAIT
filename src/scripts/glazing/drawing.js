@@ -1,0 +1,55 @@
+/** Dimensioned front drawing (SVG, seen from outside) of the configured glazing. Units: mm. */
+export function drawingSvg(cfg) {
+  const { width: W, height: H, sashes: n, type, opening } = cfg;
+  const u = Math.max(W, H * 1.6) / 100; // text / stroke unit, so labels stay readable at any size
+  const sw = W / n;
+  const out = [];
+  const line = (x1, y1, x2, y2, extra = '') =>
+    out.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#17201c" stroke-width="${u * 0.16}" ${extra}/>`);
+  const text = (x, y, value, size = 2.3, extra = '') =>
+    out.push(`<text x="${x}" y="${y}" font-size="${u * size}" font-family="system-ui,sans-serif" text-anchor="middle" fill="#17201c" ${extra}>${value}</text>`);
+  const arrow = (x1, y1, x2, y2) => {
+    const a = Math.atan2(y2 - y1, x2 - x1);
+    const head = u * 1.6;
+    line(x1, y1, x2, y2);
+    for (const d of [-0.45, 0.45]) line(x2, y2, x2 - head * Math.cos(a + d), y2 - head * Math.sin(a + d));
+  };
+
+  for (let i = 0; i < n; i++) {
+    const x = i * sw;
+    out.push(`<rect x="${x}" y="0" width="${sw}" height="${H}" fill="#e3f2f0" stroke="#17201c" stroke-width="${u * 0.22}"/>`);
+    if (type === 'guillotine') {
+      line(x, H / 3, x + sw, H / 3);
+      line(x, (H * 2) / 3, x + sw, (H * 2) / 3);
+      arrow(x + sw / 2, H * 0.86, x + sw / 2, H * 0.54);
+      arrow(x + sw / 2, H * 0.55, x + sw / 2, H * 0.2);
+    } else {
+      const toLeft = opening === 'left' || (opening === 'center' && i < Math.ceil(n / 2));
+      const dir = toLeft ? -1 : 1;
+      const mid = x + sw / 2;
+      if (type === 'sliding') arrow(mid - dir * sw * 0.28, H / 2, mid + dir * sw * 0.28, H / 2);
+      else {
+        // Folding sash: hinge symbol pointing to the parking side.
+        const hinge = toLeft ? x : x + sw;
+        const free = toLeft ? x + sw : x;
+        line(free, 0, hinge, H / 2, `stroke-dasharray="${u} ${u}"`);
+        line(free, H, hinge, H / 2, `stroke-dasharray="${u} ${u}"`);
+      }
+      text(mid, H / 2 - u * 2, i + 1, 2.6, 'font-weight="700"');
+    }
+    text(x + sw / 2, H + u * 3.5, Math.round(sw), n > 8 ? 1.6 : 2);
+  }
+  out.push(`<rect x="0" y="0" width="${W}" height="${H}" fill="none" stroke="#07583a" stroke-width="${u * 0.6}"/>`);
+
+  const top = -u * 4;
+  line(0, top, W, top);
+  for (const x of [0, W]) line(x, top - u * 1.2, x, -u * 0.6);
+  text(W / 2, top - u * 1.2, `${W} мм`, 2.8, 'font-weight="700"');
+  const right = W + u * 4;
+  line(right, 0, right, H);
+  for (const y of [0, H]) line(W + u * 0.6, y, right + u * 1.2, y);
+  text(right + u * 3, H / 2, `${H} мм`, 2.8, `font-weight="700" transform="rotate(-90 ${right + u * 3} ${H / 2})"`);
+
+  const box = `${-u * 2} ${-u * 10} ${W + u * 12} ${H + u * 16}`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}" preserveAspectRatio="xMidYMid meet">${out.join('')}</svg>`;
+}

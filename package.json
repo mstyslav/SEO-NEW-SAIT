@@ -34,11 +34,13 @@
     "feed:draft": "node scripts/build-merchant-feed-draft.mjs",
     "led:build": "node scripts/build-led-mirrors-catalog.mjs",
     "led:publish": "node scripts/publish-led-prices.mjs",
-    "check:intl": "node scripts/check-intl.mjs"
+    "check:intl": "node scripts/check-intl.mjs",
+    "test:glazing": "node scripts/test-glazing-configurator.mjs"
   },
   "dependencies": {
     "astro": "^7.1.0",
-    "libphonenumber-js": "1.13.14"
+    "libphonenumber-js": "1.13.14",
+    "three": "0.188.0"
   },
   "devDependencies": {
     "intl-tel-input": "29.5.3"

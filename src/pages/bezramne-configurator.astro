@@ -1,5 +1,36 @@
 ---
-import ConfiguratorPage from '../components/configurator/ConfiguratorPage.astro';
-import config from '../pricing/configs/frameless-glazing.json';
+// Frameless glazing 3D configurator. Title / description / H1 stay in the shared configurator i18n files.
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+import GlazingConfigurator from '../components/configurator/GlazingConfigurator.astro';
+import labelsAll from '../i18n/configurator-labels.json';
+import uiAll from '../i18n/configurator-ui.json';
+import '../styles/configurator.css';
+import seoAll from '../i18n/configurator-seo.json';
+
+const locale = 'uk';
+const seo = seoAll[locale].frameless;
 ---
-<ConfiguratorPage locale="uk" config={config} productKey="frameless" />
+<BaseLayout title={seo.title} description={seo.description} locale={locale}>
+  <Header locale={locale} />
+  <main id="main">
+    <section class="config-demo-hero">
+      <div class="container">
+        <p class="eyebrow">Space Glass Configurator</p>
+        <h1>{labelsAll[locale].frameless}</h1>
+        <p>{uiAll[locale].configureText}</p>
+      </div>
+    </section>
+    <section class="section config-body">
+      <div class="container">
+        <GlazingConfigurator locale={locale} />
+      </div>
+    </section>
+  </main>
+  <Footer locale={locale} />
+</BaseLayout>
+<style>
+  .config-body{background:#fff}
+  .config-demo-hero .eyebrow{color:#97d9b4!important}
+</style>
