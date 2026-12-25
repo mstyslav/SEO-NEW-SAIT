@@ -546,6 +546,9 @@ function init(root) {
         <div class="gz-offer-small gz-offer-foot">${O.footnotes.map((t) => `<p>${t}</p>`).join('')}<p>${T.printLink}: <a href="${shareUrl()}">${shareUrl()}</a></p></div>
       `, 'is-blank is-last')}`;
     sheet.style.setProperty('--z', String(Math.min(1, (window.innerWidth - 12) / 794)));
+    // Chrome and Safari on iPhone enlarge text to the phone's settings after the page is shown, which
+    // breaks the A4 layout. Set from script: the CSS build drops the -webkit- form iOS reads.
+    sheet.style.setProperty('-webkit-text-size-adjust', '100%');
     document.body.appendChild(sheet);
     document.body.classList.add('gz-offer-open');
     const ready = () => Promise.all([...sheet.querySelectorAll('img')].map((img) => img.decode().catch(() => {})));
