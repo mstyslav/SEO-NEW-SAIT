@@ -353,7 +353,7 @@ function init(root) {
 
   const hwPrice = (key, value) => {
     const usd = rates.hardware[key]?.usd[value];
-    return usd === 0 ? T.hwIncluded : usd == null ? T.hwAsk : `+ ${money(Math.round(usd * rates.usdRateUah))}`;
+    return usd === 0 ? T.hwIncluded : usd == null ? T.hwAsk : `+ ${money(Math.round(usd * rates.usdRateUah))} / шт`;
   };
   const infoBox = $('[data-infobox]');
   const closeInfo = () => { infoBox.hidden = true; document.body.classList.remove('gz-offer-open'); };

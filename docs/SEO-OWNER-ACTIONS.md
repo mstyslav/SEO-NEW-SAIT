@@ -80,7 +80,7 @@ Open owner actions:
 
 ## Frameless glazing configurator (R-085)
 
-- [ ] Hardware prices (USD per piece) for `src/pricing/configs/glazing-hardware.json`: knob Ø45, bar handle, latch, key lock, short and long fixator, 25 mm overlap, second profile between sashes. Until then the site shows "price to be confirmed" and adds nothing.
+- [ ] Hardware prices (USD per piece) still missing in `src/pricing/configs/glazing-hardware.json`: knob Ø45, bar handle, latch, key lock, 25 mm overlap. Set on 2026-12-25: fixator short/long $25 per sash, second profile between sashes $30 per joint. Missing ones show "price to be confirmed" and add nothing.
 - [ ] Configurator, confirm: SLIDING SLIM stays at 900 mm per sash (catalog limit); catalog pages of SLIDING NEXT still say 1100 mm while the configurator allows 1200 mm; how the supplier's details should reach the offer (they are not published in the public site code).
 0. ATRIUM and MOMENTUM in the configurator: confirm size and sash limits and give tariffs (now price on request). Confirm the offer terms (14 days, 2 years warranty).
 1. Deployed 2026-12-25 with owner approval. Review it on a real phone and send remarks.
