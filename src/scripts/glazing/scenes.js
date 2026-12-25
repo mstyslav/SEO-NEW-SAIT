@@ -1,4 +1,5 @@
 /**
+ * Kept for later (owner 2026-12-25): not used on the site. scene.js of commit 806bbab shows the wiring.
  * The 3D surroundings, modelled after the two photographs of the main view (photo.js): an evening
  * terrace with a timber-lined flat roof by a house, and a warm interior with a dining room behind
  * the glazing. The glazing stands at z = 0 (x from -W/2 to W/2); z > 0 is the viewer's side.
