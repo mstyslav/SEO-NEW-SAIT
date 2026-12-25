@@ -570,8 +570,9 @@ export async function createScene(host, { onSashTap } = {}) {
   const interior = (W, H, D, cfg, evening, sofaWidth) => {
     const roomBack = -D - 1.3;
     const bx = W / 2 + 1.35;
-    const ceiling = H + 0.5;
-    const front = H + 1.3;
+    // Floor to ceiling: both ceilings sit on the top profile, so no empty band is left above it.
+    const ceiling = H + 0.012;
+    const front = H + 0.012;
     const metal = std(0x151517, 0.32, { metalness: 0.85 });
     const brass = std(0xb08b56, 0.28, { metalness: 1 });
     const lit = std(0xffe9cc, 0.5, { emissive: new Color(0xffb76a), emissiveIntensity: evening ? 3.4 : 2.2 });
@@ -607,12 +608,6 @@ export async function createScene(host, { onSashTap } = {}) {
       facade.push(wall(reach - from, front, 0.16, side * (from + reach) / 2, front / 2, -0.04, stone()));
       facade.push(wall(reach - from, 0.07, 0.02, side * (from + reach) / 2, 0.035, 0.05, std(0x1d1a17, 0.5)));
     }
-    // With glazed side walls the partition stands free: nothing hangs above it.
-    if (cfg.walls.length === 1) {
-      facade.push(wall(W + 0.14, front - H - 0.03, 0.16, 0, (front + H + 0.03) / 2, -0.04, stone()));
-      facade.push(plain(box(W + 0.1, 0.014, 0.03, lit, 0, H + 0.11, 0.05)), light(W + 0.3, 0.5, 0, H + 0.36, 0.055, 0.34 * power));
-      facade[facade.length - 1].rotation.z = Math.PI;
-    }
     if (!cfg.walls.some((w) => w.id === 'left')) {
       const panel = new Group();
       slats(panel, 0.98, front, -W / 2 - 0.62, 0.05);
@@ -625,11 +620,20 @@ export async function createScene(host, { onSashTap } = {}) {
     }
     part((c) => c.y < front, ...facade);
 
-    // Near room: dark ceiling with two light lines, side walls and a far wall for the view from behind.
+    // Near room: timber slat ceiling with downlights and two light lines, side walls and a far wall
+    // for the view from behind. The slats are unlit: seen from below, lamps would leave them black.
+    const timber = surfaces.cladding.map.clone();
+    timber.repeat.set(0.3, 9);
+    timber.needsUpdate = true;
+    const soffit = new MeshBasicMaterial({ map: timber, color: evening ? 0x8a6446 : 0x9c7b60, toneMapped: false });
+    const slatted = [];
+    for (let x = -W / 2 - 2.4; x <= W / 2 + 2.4; x += 0.17) slatted.push(plain(box(0.1, 0.02, 13.9, soffit, x, front - 0.006, 7.05)));
+    for (let i = -2; i <= 2; i++) slatted.push(plain(cylinder(0.04, 0.04, 0.008, lit, i * W * 0.22, front - 0.018, 0.55)));
     part((c) => c.y < front - 0.05,
+      ...slatted,
       wall(2 * reach, 0.08, 14, 0, front + 0.04, 7, new MeshBasicMaterial({ color: 0x25221f, toneMapped: false })),
-      plain(box(0.05, 0.015, 3.2, lit, -W / 2 - 0.1, front - 0.008, 2)),
-      plain(box(0.05, 0.015, 3.2, lit, W / 2 + 0.1, front - 0.008, 2)));
+      plain(box(0.05, 0.015, 3.2, lit, -W / 2 - 0.1, front - 0.022, 2)),
+      plain(box(0.05, 0.015, 3.2, lit, W / 2 + 0.1, front - 0.022, 2)));
     for (const side of [-1, 1]) part((c) => c.x * side < reach, wall(0.1, front, 14, side * reach, front / 2, 7));
     part((c) => c.z < 13.5, wall(2 * reach, front, 0.1, 0, front / 2, 14));
 
