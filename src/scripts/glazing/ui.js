@@ -16,7 +16,7 @@ function init(root) {
   const state = {
     env: 'terrace', shape: 'straight', height: 2500,
     walls: { front: wall(5000, 5), left: wall(3000, 3), right: wall(3000, 3), back: wall(5000, 5) },
-    glass: 'clear', color: '7016', handle: 'knob', installation: true, mood: 'day', dimensions: true
+    glass: 'clear', color: '7016', handle: 'knob', installation: true, mood: 'day', dimensions: false
   };
   const lastSystem = { sliding: 'sliding-next', folding: 'tiara-max', guillotine: 'giliotina-mono', fixed: 'fixed', none: 'none' };
   const URL_KEYS = { e: 'env', f: 'shape', h: 'height', g: 'glass', c: 'color', k: 'handle', i: 'installation' };
@@ -293,9 +293,9 @@ function init(root) {
   render(false);
 
   // three.js is loaded after the controls and the price already work.
-  import('./scene.js').then(({ createScene }) => {
+  import('./scene.js').then(async ({ createScene }) => {
     const host = $('[data-canvas]');
-    scene = createScene(host, {
+    scene = await createScene(host, {
       onSashTap: () => {
         showOpen(open > 0.5 ? 0 : 1);
         scene.setOpen(open);

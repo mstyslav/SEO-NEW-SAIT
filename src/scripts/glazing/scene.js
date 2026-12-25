@@ -1,19 +1,29 @@
 /**
  * 3D visualisation of the configured glazing (three.js). Units: metres.
- * z > 0 is outside (garden), z < 0 is inside (terrace). Everything is generated in code —
- * no external models or photos. Frames are rendered on demand only.
+ * z > 0 is outside (garden), z < 0 is inside (terrace). Backdrop photo, plant and table models
+ * and surface textures are CC0 (public/assets/configurator/README.md).
+ * Frames are rendered on demand; a still picture is then refined (anti-aliasing, soft shadows,
+ * sky occlusion) by averaging jittered frames, so rotating stays fast.
  */
 import {
-  ACESFilmicToneMapping, AdditiveBlending, BackSide, BoxGeometry, BufferGeometry, CanvasTexture, CircleGeometry,
-  Color, CylinderGeometry, DoubleSide, Object3D, DirectionalLight, Fog, Group, HemisphereLight, InstancedMesh, Line,
+  ACESFilmicToneMapping, AdditiveBlending, Box3, BoxGeometry, BufferGeometry, CanvasTexture, Color,
+  CylinderGeometry, DirectionalLight, EquirectangularReflectionMapping, Group, HemisphereLight, Line,
   LineBasicMaterial, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial,
   PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, PointLight, Raycaster,
-  RepeatWrapping, Scene, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, TorusGeometry,
-  Vector2, Vector3, WebGLRenderer
+  RepeatWrapping, Scene, ShadowMaterial, Sprite, SpriteMaterial, SRGBColorSpace, TextureLoader,
+  TorusGeometry, Vector2, Vector3, WebGLRenderer
 } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { GroundedSkybox } from 'three/examples/jsm/objects/GroundedSkybox.js';
+
+const ASSETS = '/assets/configurator/';
+const MODELS = ['potted_plant_01', 'potted_plant_02', 'potted_plant_04', 'coffee_table_round_01', 'fern_02', 'grass_medium_02', 'shrub_01'];
+const SURFACES = ['deck', 'plaster', 'cladding', 'parquet'];
+/** Turns the panorama so that the flower beds are behind the terrace. */
+const SKY_YAW = Math.PI * 0.62;
 
 const GLASS = {
   clear: { color: 0xd9f1ee, opacity: 0.13, roughness: 0.02 },
@@ -30,21 +40,12 @@ export const PROFILE_COLORS = {
 };
 
 const MOODS = {
-  day: {
-    sky: ['#7fb2e5', '#cfe4f6', '#f4f1e6'], tree: ['#5f8355', '#47683f', '#7c9c66'], lawn: '#8aa465',
-    sun: 0xfff1dc, sunPower: 2.6, hemi: [0xdcecff, 0x8d7a62, 1.0], exposure: 1.0, lamp: 0
-  },
-  evening: {
-    sky: ['#1f2a52', '#8a5f7d', '#f4a65f'], tree: ['#22313a', '#18252b', '#2d3d42'], lawn: '#3c4a38',
-    sun: 0xff9a55, sunPower: 1.6, hemi: [0x8090c8, 0x3a2c24, 0.75], exposure: 1.05, lamp: 9
-  },
-  studio: {
-    sky: ['#ffffff', '#f3f5f4', '#e9ecea'], tree: null, lawn: '#e9ecea',
-    sun: 0xffffff, sunPower: 1.8, hemi: [0xffffff, 0xbfc5c2, 1.3], exposure: 1.0, lamp: 0
-  }
+  day: { sky: 0xffffff, env: 1.35, sun: 0xfff0d8, sunPower: 2.7, fill: 1.1, hemi: 0.7, exposure: 1.2, lamp: 0 },
+  evening: { sky: 0x6c5f86, env: 0.45, sun: 0xff9448, sunPower: 1.7, fill: 0.35, hemi: 0.3, exposure: 1.25, lamp: 10 },
+  studio: { sky: null, env: 1.0, sun: 0xffffff, sunPower: 1.6, fill: 1.0, hemi: 0.7, exposure: 1.05, lamp: 0 }
 };
 
-/** Seeded pseudo-random so the backdrop looks the same on every visit. */
+/** Seeded pseudo-random so the scene looks the same on every visit. */
 const random = (seed) => () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
 
 const canvasTexture = (w, h, draw) => {
@@ -56,70 +57,6 @@ const canvasTexture = (w, h, draw) => {
   texture.colorSpace = SRGBColorSpace;
   return texture;
 };
-
-const skyTexture = (mood) => canvasTexture(2048, 1024, (g, w, h) => {
-  const grad = g.createLinearGradient(0, 0, 0, h * 0.52);
-  mood.sky.forEach((c, i) => grad.addColorStop(i / 2, c));
-  g.fillStyle = grad;
-  g.fillRect(0, 0, w, h);
-  g.fillStyle = mood.lawn;
-  g.fillRect(0, h * 0.515, w, h);
-  if (!mood.tree) return;
-  const rnd = random(11);
-  // Each layer is drawn sharp and blurred once: blurring every ellipse freezes slow phones.
-  const sheet = document.createElement('canvas');
-  sheet.width = w;
-  sheet.height = h;
-  const t = sheet.getContext('2d');
-  mood.tree.forEach((color, layer) => {
-    t.clearRect(0, 0, w, h);
-    t.fillStyle = color;
-    for (let i = 0; i < 620; i++) {
-      const x = rnd() * w;
-      const r = 4 + rnd() * (15 - layer * 3);
-      const y = h * (0.505 + layer * 0.006) - rnd() * r * 1.6;
-      t.beginPath();
-      t.ellipse(x, y, r, r * (0.8 + rnd() * 0.7), 0, 0, Math.PI * 2);
-      t.fill();
-    }
-    g.filter = `blur(${3 - layer}px)`;
-    g.drawImage(sheet, 0, 0);
-  });
-  g.filter = 'none';
-});
-
-const deckTexture = () => canvasTexture(1024, 1024, (g, w, h) => {
-  const rnd = random(5);
-  const boards = 8;
-  const bw = w / boards;
-  for (let i = 0; i < boards; i++) {
-    const light = 34 + rnd() * 10;
-    g.fillStyle = `hsl(28, 32%, ${light}%)`;
-    g.fillRect(i * bw, 0, bw, h);
-    for (let k = 0; k < 90; k++) {
-      g.strokeStyle = `hsla(26, 35%, ${light - 12 + rnd() * 24}%, .35)`;
-      g.lineWidth = 0.6 + rnd() * 1.6;
-      const x = i * bw + rnd() * bw;
-      g.beginPath();
-      g.moveTo(x, 0);
-      g.bezierCurveTo(x + rnd() * 8 - 4, h * 0.33, x + rnd() * 8 - 4, h * 0.66, x, h);
-      g.stroke();
-    }
-    g.fillStyle = 'rgba(20,12,6,.55)';
-    g.fillRect(i * bw, 0, 4, h);
-  }
-});
-
-const grassTexture = () => canvasTexture(512, 512, (g, w, h) => {
-  const rnd = random(17);
-  g.fillStyle = '#d8d8d8';
-  g.fillRect(0, 0, w, h);
-  for (let i = 0; i < 9000; i++) {
-    const v = Math.round(150 + rnd() * 105);
-    g.fillStyle = `rgb(${v},${v},${v})`;
-    g.fillRect(rnd() * w, rnd() * h, 1.5 + rnd() * 2, 2 + rnd() * 5);
-  }
-});
 
 /** Soft diagonal reflections that make the panes read as glass. */
 const glareTexture = () => canvasTexture(256, 512, (g, w, h) => {
@@ -166,54 +103,104 @@ const soft = (w, h, d, material, x, y, z, radius = 0.06) => {
   return mesh;
 };
 
-const dispose = (root) => root.traverse((obj) => {
-  obj.geometry?.dispose();
-  for (const m of [obj.material].flat()) {
+/** Frees what a rebuild replaces. Loaded models and their textures stay cached. */
+const dispose = (root) => {
+  if (root.userData.shared) return;
+  root.children.forEach(dispose);
+  root.geometry?.dispose();
+  for (const m of [root.material].flat()) {
     if (!m) continue;
     m.map?.dispose();
+    m.normalMap?.dispose();
     m.dispose();
   }
-});
+};
 
-export function createScene(host, { onSashTap } = {}) {
+export async function createScene(host, { onSashTap } = {}) {
+  const small = Math.min(window.innerWidth, window.innerHeight) < 700;
   const renderer = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, small ? 1.75 : 2));
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
+
+  const loader = new TextureLoader();
+  const texture = async (file, colour) => {
+    const map = await loader.loadAsync(ASSETS + file);
+    if (colour) map.colorSpace = SRGBColorSpace;
+    map.wrapS = map.wrapT = RepeatWrapping;
+    map.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    return map;
+  };
+  const surfaces = {};
+  const [panorama] = await Promise.all([
+    loader.loadAsync(`${ASSETS}sky-garden${small ? '-s' : ''}.jpg`),
+    ...SURFACES.map(async (name) => {
+      const [map, normalMap] = await Promise.all([texture(`${name}.webp`, true), texture(`${name}-n.webp`, false)]);
+      surfaces[name] = { map, normalMap };
+    })
+  ]);
+  panorama.colorSpace = SRGBColorSpace;
+  panorama.mapping = EquirectangularReflectionMapping;
+  panorama.anisotropy = renderer.capabilities.getMaxAnisotropy();
   host.appendChild(renderer.domElement);
+
+  // Still pictures are averaged on a 2D canvas laid over the live one.
+  const still = document.createElement('canvas');
+  still.setAttribute('aria-hidden', 'true');
+  still.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:0;transition:opacity .25s';
+  host.appendChild(still);
+  const stillContext = still.getContext('2d');
 
   const scene = new Scene();
   const pmrem = new PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.environmentIntensity = 0.55;
+  scene.environment = pmrem.fromEquirectangular(panorama).texture;
 
   const camera = new PerspectiveCamera(36, 16 / 10, 0.1, 200);
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = false;
   controls.minDistance = 1.5;
-  controls.maxDistance = 22;
-  controls.maxPolarAngle = Math.PI * 0.53;
+  controls.maxDistance = 20;
+  controls.maxPolarAngle = Math.PI * 0.51;
   // Vertical swipes keep scrolling the page on phones; horizontal drags rotate the model.
   renderer.domElement.style.touchAction = 'pan-y';
 
-  const hemi = new HemisphereLight(0xffffff, 0x886655, 1);
-  const sun = new DirectionalLight(0xffffff, 2);
-  sun.position.set(-6, 9, 5);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 30 });
-  sun.shadow.bias = -0.0004;
-  sun.shadow.radius = 4;
+  const directional = (mapSize, reach) => {
+    const light = new DirectionalLight(0xffffff, 1);
+    light.castShadow = true;
+    light.shadow.mapSize.set(mapSize, mapSize);
+    Object.assign(light.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 40 });
+    light.shadow.bias = -0.0003;
+    light.shadow.normalBias = 0.02;
+    return light;
+  };
+  const sun = directional(small ? 1024 : 2048, 9);
+  const SUN = new Vector3(-4.5, 7, 9);
+  // Light of the sky: its direction changes between samples, which averages into soft occlusion.
+  const fill = directional(1024, 9);
+  const SKY_LIGHT = new Vector3(1.5, 10, 3);
+  sun.position.copy(SUN);
+  fill.position.copy(SKY_LIGHT);
+  const hemi = new HemisphereLight(0xf4f6fa, 0xc4ab8c, 0.75);
   const lamp = new PointLight(0xffb774, 0, 9, 1.6);
-  scene.add(hemi, sun, lamp);
+  scene.add(hemi, sun, fill, lamp);
+
+  // Height the panorama was shot from; the sphere sits so that its ground is our ground.
+  const sky = new GroundedSkybox(panorama, 1.7, 45, 96);
+  sky.material.toneMapped = false;
+  sky.position.y = 1.7 - 0.07;
+  sky.rotation.y = SKY_YAW;
+  scene.environmentRotation.y = SKY_YAW;
+  scene.add(sky);
+  const lawnShadow = new Mesh(new PlaneGeometry(30, 30), new ShadowMaterial({ opacity: 0.25 }));
+  lawnShadow.rotation.x = -Math.PI / 2;
+  lawnShadow.position.y = -0.065;
+  lawnShadow.receiveShadow = true;
+  scene.add(lawnShadow);
 
   const glareMap = glareTexture();
   let houseWall = null;
-
-  const sky = new Mesh(new SphereGeometry(60, 48, 32), new MeshBasicMaterial({ side: BackSide, toneMapped: false, fog: false }));
-  scene.add(sky);
 
   const environment = new Group();
   const construction = new Group();
@@ -230,6 +217,51 @@ export function createScene(host, { onSashTap } = {}) {
   let mood = 'day';
   let showDimensions = true;
   let wasNarrow = null;
+
+  /* ---------- rendering ---------- */
+
+  const SAMPLES = small ? 16 : 32;
+  let sample = 0;
+  let settle = 0;
+  const jitter = random(123);
+
+  const stopRefining = () => {
+    clearTimeout(settle);
+    sample = 0;
+    still.style.transition = 'none';
+    still.style.opacity = '0';
+  };
+
+  const refine = () => {
+    frame = 0;
+    if (!visible) return;
+    const { width, height } = renderer.domElement;
+    if (!sample) {
+      still.width = width;
+      still.height = height;
+    }
+    // Camera shifted by part of a pixel, sun within a small disc, sky light anywhere overhead.
+    camera.setViewOffset(width, height, jitter() - 0.5, jitter() - 0.5, width, height);
+    const spread = () => (jitter() - 0.5) * 1.1;
+    sun.position.set(SUN.x + spread(), SUN.y + spread(), SUN.z + spread());
+    const a = jitter() * Math.PI * 2;
+    const r = Math.sqrt(jitter()) * 9;
+    fill.position.set(Math.cos(a) * r, 7, Math.sin(a) * r);
+    renderer.render(scene, camera);
+    camera.clearViewOffset();
+    sun.position.copy(SUN);
+    fill.position.copy(SKY_LIGHT);
+    sample++;
+    stillContext.globalAlpha = 1 / sample;
+    stillContext.drawImage(renderer.domElement, 0, 0);
+    if (sample < SAMPLES) frame = requestAnimationFrame(refine);
+    else {
+      still.style.transition = 'opacity .35s';
+      still.style.opacity = '1';
+      // The live canvas is left showing an ordinary frame, the average covers it.
+      renderer.render(scene, camera);
+    }
+  };
 
   const render = () => {
     frame = 0;
@@ -249,18 +281,21 @@ export function createScene(host, { onSashTap } = {}) {
       if (cameraTween.t === 1) cameraTween = null;
       else more = true;
     }
-    // The house facade would block the view from indoors.
+    // The house would block the view from indoors.
     if (houseWall) houseWall.visible = camera.position.z > houseLimit();
     renderer.render(scene, camera);
     if (more) invalidate();
+    else settle = setTimeout(() => { if (!frame) frame = requestAnimationFrame(refine); }, 160);
   };
   const invalidate = () => {
-    if (!frame && visible) frame = requestAnimationFrame(render);
+    stopRefining();
+    if (frame) cancelAnimationFrame(frame);
+    frame = visible ? requestAnimationFrame(render) : 0;
   };
   controls.addEventListener('change', invalidate);
   controls.addEventListener('start', () => { cameraTween = null; });
 
-  // Hide the back wall once the camera goes behind it.
+  // Hide the house once the camera goes behind its facade.
   const houseLimit = () => -(state ? size(state).D : 3);
 
   const resize = () => {
@@ -276,6 +311,41 @@ export function createScene(host, { onSashTap } = {}) {
   };
   new ResizeObserver(() => resize()).observe(host);
 
+  /* ---------- models ---------- */
+
+  const models = {};
+  const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const modelsReady = Promise.all(MODELS.map(async (name) => {
+    const { scene: model } = await gltf.loadAsync(`${ASSETS}${name}.glb`);
+    model.traverse((o) => {
+      if (!o.isMesh) return;
+      o.castShadow = true;
+      o.receiveShadow = true;
+      if (o.material.transparent || o.material.alphaTest) Object.assign(o.material, { transparent: false, alphaTest: 0.5, depthWrite: true });
+    });
+    const bounds = new Box3().setFromObject(model);
+    models[name] = { model, bounds };
+  })).catch((error) => console.warn('Scene models unavailable', error));
+
+  /** A copy of a loaded model, `height` metres tall, standing on y = 0 at x, z. */
+  const prop = (name, height, x, z, turn = 0, y = 0) => {
+    const holder = new Group();
+    const source = models[name];
+    if (!source) return holder;
+    const { min, max } = source.bounds;
+    const k = height / (max.y - min.y);
+    const copy = source.model.clone();
+    copy.position.set(-(min.x + max.x) / 2, -min.y, -(min.z + max.z) / 2);
+    const inner = new Group();
+    inner.scale.setScalar(k);
+    inner.add(copy);
+    inner.userData.shared = true;
+    holder.add(inner);
+    holder.position.set(x, y, z);
+    holder.rotation.y = turn;
+    return holder;
+  };
+
   /* ---------- shared materials and props ---------- */
 
   const std = (color, roughness = 0.8, extra = {}) => new MeshStandardMaterial({ color, roughness, ...extra });
@@ -287,95 +357,23 @@ export function createScene(host, { onSashTap } = {}) {
     return mesh;
   };
 
-  /** Thousands of small leaves in one draw call: reads as foliage, not as a green ball. */
-  const foliage = (count, rx, ry, leafSize, colors, seed) => {
-    const rnd = random(seed);
-    const leaf = new PlaneGeometry(leafSize, leafSize * 0.55);
-    const mesh = new InstancedMesh(leaf, std(0xffffff, 0.85, { side: DoubleSide }), count);
-    const dummy = new Object3D();
-    const tint = new Color();
-    for (let i = 0; i < count; i++) {
-      const a = rnd() * Math.PI * 2;
-      const v = rnd() * 2 - 1;
-      const r = Math.cbrt(rnd());
-      const flat = Math.sqrt(1 - v * v);
-      dummy.position.set(Math.cos(a) * flat * r * rx, v * r * ry, Math.sin(a) * flat * r * rx);
-      dummy.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3);
-      dummy.updateMatrix();
-      mesh.setMatrixAt(i, dummy.matrix);
-      mesh.setColorAt(i, tint.set(colors[Math.floor(rnd() * colors.length)]));
+  /** A material whose texture repeats every `tile` metres on a w × h surface. */
+  const surface = (name, w, h, tile, extra = {}) => {
+    const map = surfaces[name].map.clone();
+    const normalMap = surfaces[name].normalMap.clone();
+    for (const t of [map, normalMap]) {
+      t.repeat.set(w / tile, h / tile);
+      t.needsUpdate = true;
     }
-    mesh.castShadow = true;
-    return mesh;
-  };
-
-  const tree = (x, z, size, seed) => {
-    const g = new Group();
-    g.add(cylinder(0.06 * size, 0.11 * size, 1.6 * size, std(0x5a4636), 0, 0.8 * size, 0));
-    const crown = foliage(2600, 1.15 * size, 0.95 * size, 0.125 * size, [0x56743f, 0x6d8a4c, 0x415c32, 0x7f9a58], seed);
-    crown.position.y = 2.1 * size;
-    g.add(crown);
-    g.position.set(x, 0, z);
-    return g;
-  };
-
-  const grasses = (x, z, seed, pot = true) => {
-    const g = new Group();
-    const rnd = random(seed);
-    const base = pot ? 0.5 : 0;
-    if (pot) g.add(cylinder(0.24, 0.17, 0.5, std(0xb3a999, 0.9), 0, 0.25, 0));
-    const blade = new PlaneGeometry(0.018, 1);
-    blade.translate(0, 0.5, 0);
-    const mesh = new InstancedMesh(blade, std(0x74885a, 0.9, { side: DoubleSide }), 140);
-    const dummy = new Object3D();
-    for (let i = 0; i < 140; i++) {
-      dummy.position.set((rnd() - 0.5) * 0.28, base, (rnd() - 0.5) * 0.28);
-      dummy.rotation.set((rnd() - 0.5) * 0.8, rnd() * 3, (rnd() - 0.5) * 0.8);
-      dummy.scale.set(1, 0.3 + rnd() * 0.45, 1);
-      dummy.updateMatrix();
-      mesh.setMatrixAt(i, dummy.matrix);
+    // Painted render keeps only the relief of its texture: the photographed stains look dirty here.
+    if (name === 'plaster') {
+      map.dispose();
+      return new MeshStandardMaterial({ normalMap, color: 0xf1ece3, roughness: 0.92, ...extra });
     }
-    mesh.castShadow = true;
-    g.add(mesh);
-    g.position.set(x, 0, z);
-    return g;
+    return new MeshStandardMaterial({ map, normalMap, roughness: 0.75, ...extra });
   };
-
-  const sofa = (width, z) => {
-    const g = new Group();
-    const cloth = std(0xe4ddd0, 0.96);
-    const wood = std(0x4a3222, 0.5);
-    g.add(soft(width, 0.1, 0.82, wood, 0, 0.2, 0, 0.03));
-    for (const x of [-width / 2 + 0.08, width / 2 - 0.08]) g.add(box(0.07, 0.18, 0.6, wood, x, 0.09, 0));
-    for (const x of [-width / 4, width / 4]) {
-      g.add(soft(width / 2 - 0.12, 0.2, 0.7, cloth, x, 0.34, 0.05, 0.08));
-      g.add(soft(width / 2 - 0.12, 0.42, 0.2, cloth, x, 0.62, -0.28, 0.09));
-    }
-    for (const x of [-width / 2 + 0.05, width / 2 - 0.05]) g.add(soft(0.12, 0.3, 0.82, wood, x, 0.4, 0, 0.04));
-    const pillow = (color, x, turn) => {
-      const p = soft(0.4, 0.38, 0.13, std(color, 0.95), x, 0.63, -0.12, 0.06);
-      p.rotation.set(-0.2, 0, turn);
-      g.add(p);
-    };
-    pillow(0x4c4540, -width / 2 + 0.38, 0.12);
-    pillow(0xa4653f, width / 2 - 0.4, -0.14);
-    g.position.set(0, 0, z);
-    return g;
-  };
-
-  const coffeeTable = (x, z) => {
-    const g = new Group();
-    g.add(cylinder(0.44, 0.44, 0.05, std(0xd9d0c1, 0.35), 0, 0.42, 0));
-    g.add(cylinder(0.2, 0.2, 0.4, std(0x2c241f, 0.45), 0, 0.2, 0));
-    g.add(cylinder(0.06, 0.045, 0.11, std(0x3a3a38, 0.6), -0.14, 0.5, 0.05));
-    const sprig = foliage(90, 0.09, 0.08, 0.05, [0x6d8a4c, 0x56743f], 3);
-    sprig.position.set(-0.14, 0.62, 0.05);
-    g.add(sprig, box(0.22, 0.025, 0.16, std(0x4a3a30, 0.7), 0.15, 0.458, -0.04));
-    g.position.set(x, 0, z);
-    return g;
-  };
-
-  const plank = (w, d, material, x, z, y = 0.004) => {
+  const slab = (name, w, h, d, tile, x, y, z, extra) => box(w, h, d, surface(name, w, h > d ? h : d, tile, extra), x, y, z);
+  const floor = (w, d, material, x, z, y = 0) => {
     const mesh = new Mesh(new PlaneGeometry(w, d), material);
     mesh.rotation.x = -Math.PI / 2;
     mesh.position.set(x, y, z);
@@ -383,40 +381,84 @@ export function createScene(host, { onSashTap } = {}) {
     return mesh;
   };
 
-  /** Vertical timber slats on a dark backing, facing +z. */
-  const slatPanel = (w, h, x, z) => {
+  const sofa = (width, x, z, colour = 0xd8d0c2) => {
     const g = new Group();
-    g.add(box(w, h, 0.03, std(0x2e2018, 0.7), 0, h / 2, 0));
-    const wood = std(0x6e4a31, 0.55);
-    const n = Math.max(2, Math.floor(w / 0.09));
-    for (let i = 0; i < n; i++) g.add(box(0.045, h, 0.035, wood, -w / 2 + (i + 0.5) * (w / n), h / 2, 0.03));
+    const cloth = std(colour, 1);
+    const wood = surface('cladding', 2, 0.4, 2, { color: 0x9c8474, roughness: 0.45 });
+    g.add(soft(width, 0.09, 0.86, wood, 0, 0.19, 0, 0.03));
+    for (const lx of [-width / 2 + 0.09, width / 2 - 0.09]) {
+      for (const lz of [-0.32, 0.32]) g.add(cylinder(0.028, 0.018, 0.15, std(0x23201d, 0.4), lx, 0.075, lz));
+    }
+    const seats = width > 1.7 ? 3 : 2;
+    const sw = (width - 0.2) / seats;
+    for (let i = 0; i < seats; i++) {
+      const cx = -width / 2 + 0.1 + sw * (i + 0.5);
+      g.add(soft(sw - 0.015, 0.2, 0.68, cloth, cx, 0.335, 0.07, 0.075));
+      const rest = soft(sw - 0.015, 0.44, 0.2, cloth, cx, 0.63, -0.27, 0.095);
+      rest.rotation.x = -0.12;
+      g.add(rest);
+    }
+    for (const ax of [-width / 2 + 0.06, width / 2 - 0.06]) g.add(soft(0.14, 0.34, 0.86, cloth, ax, 0.4, 0, 0.065));
+    const pillow = (tone, px, turn) => {
+      const p = soft(0.42, 0.4, 0.15, std(tone, 1), px, 0.66, -0.1, 0.07);
+      p.rotation.set(-0.24, turn * 0.6, turn);
+      g.add(p);
+    };
+    pillow(0x41483c, -width / 2 + 0.37, 0.14);
+    pillow(0xa9603a, width / 2 - 0.4, -0.16);
+    pillow(0xece7dc, width / 2 - 0.72, 0.1);
     g.position.set(x, 0, z);
     return g;
   };
 
-  const tiles = (w, d, z) => {
-    const texture = canvasTexture(512, 512, (g, cw, ch) => {
-      const rnd = random(9);
-      for (let x = 0; x < 2; x++) {
-        for (let y = 0; y < 2; y++) {
-          g.fillStyle = `hsl(36, 22%, ${78 + rnd() * 5}%)`;
-          g.fillRect((x * cw) / 2, (y * ch) / 2, cw / 2, ch / 2);
-        }
-      }
-      for (let i = 0; i < 2600; i++) {
-        g.fillStyle = `hsla(32, 20%, ${55 + rnd() * 40}%, .25)`;
-        g.fillRect(rnd() * cw, rnd() * ch, 2 + rnd() * 9, 1 + rnd() * 2);
-      }
-      g.fillStyle = 'rgba(90,80,66,.35)';
-      for (const p of [0, cw / 2]) {
-        g.fillRect(p, 0, 3, ch);
-        g.fillRect(0, p, cw, 3);
-      }
-    });
-    texture.wrapS = texture.wrapT = RepeatWrapping;
-    texture.repeat.set(w / 1.6, d / 1.6);
-    texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
-    return plank(w, d, std(0xffffff, 0.45, { map: texture }), 0, z, -0.002);
+  const books = (x, y, z) => {
+    const g = new Group();
+    [0x2f3a42, 0xc9bda9, 0x8c5a3c].forEach((tone, i) => g.add(box(0.26 - i * 0.02, 0.028, 0.19 - i * 0.01, std(tone, 0.7), x, y + 0.014 + i * 0.029, z)));
+    return g;
+  };
+
+  const lounge = (width, x, z) => {
+    const g = new Group();
+    g.add(sofa(width, x, z));
+    g.add(prop('coffee_table_round_01', 0.42, x + 0.3, z + 0.95));
+    g.add(prop('potted_plant_04', 0.2, x + 0.18, z + 0.95, 0, 0.42), books(x + 0.45, 0.42, z + 0.98));
+    g.add(floor(width + 0.7, 1.75, std(0xcfc6b4, 1), x, z + 0.55, 0.008));
+    return g;
+  };
+
+  /** Modern two-storey house; its ground floor is the back of the terrace. */
+  const house = (W, H, z, evening) => {
+    const g = new Group();
+    const wallW = W + 3.4;
+    const x = 0.5;
+    const top = H + 0.34;
+    const frame = std(0x1d1f22, 0.35, { metalness: 0.7 });
+    const pane = () => std(0x9db3c1, 0.03, { metalness: 1, envMapIntensity: 1.1, emissive: new Color(0xffb45e), emissiveIntensity: evening ? 0.55 : 0 });
+    const glow = std(0xfff2dc, 0.6, { emissive: new Color(0xffc27a), emissiveIntensity: evening ? 3 : 0.25 });
+    const glazed = (w, h, cx, y, leaves) => {
+      g.add(box(w + 0.1, h + 0.1, 0.06, frame, cx, y, z + 0.12));
+      for (let i = 0; i < leaves; i++) g.add(box(w / leaves - 0.05, h - 0.02, 0.02, pane(), cx - w / 2 + (w / leaves) * (i + 0.5), y, z + 0.155));
+    };
+
+    g.add(slab('plaster', wallW, top, 0.24, 1.6, x, top / 2, z - 0.02));
+    glazed(Math.min(2.8, W * 0.52), 2.2, x * 0.4, 1.12, 3);
+    // Timber slats beside the door.
+    const slats = wallW * 0.22;
+    const sx = x - wallW / 2 + slats / 2 + 0.25;
+    g.add(box(slats, H, 0.03, std(0x1c130d, 0.8), sx, H / 2, z + 0.115));
+    const timber = surface('cladding', 0.07, H, 1.4, { color: 0xd9c3ae, roughness: 0.55 });
+    for (let i = 0, n = Math.floor(slats / 0.11); i < n; i++) g.add(box(0.062, H, 0.05, timber, sx - slats / 2 + (i + 0.5) * (slats / n), H / 2, z + 0.15));
+    for (const lx of [x + wallW / 2 - 0.55, x + wallW / 2 - 1.05]) g.add(box(0.07, 0.3, 0.06, glow, lx, 1.75, z + 0.13));
+
+    // Upper floor.
+    const upper = 2.7;
+    g.add(box(wallW + 0.5, 0.2, 0.7, frame, x, top + 0.1, z + 0.05));
+    g.add(slab('plaster', wallW, upper, 0.24, 1.6, x, top + 0.2 + upper / 2, z - 0.02));
+    g.add(slab('cladding', wallW * 0.36, upper, 0.1, 2, x + wallW * 0.3, top + 0.2 + upper / 2, z + 0.1, { color: 0xcfb8a4 }));
+    glazed(wallW * 0.34, 1.75, x - wallW * 0.21, top + 1.45, 3);
+    glazed(0.9, 1.75, x + wallW * 0.3, top + 1.45, 1);
+    g.add(box(wallW + 0.6, 0.22, 0.75, frame, x, top + 0.31 + upper, z + 0.05));
+    return g;
   };
 
   /* ---------- environment ---------- */
@@ -429,141 +471,98 @@ export function createScene(host, { onSashTap } = {}) {
     const studio = mood === 'studio';
     const evening = mood === 'evening';
     const box4 = cfg.shape === 'box';
-    scene.fog = studio ? null : new Fog(new Color(MOODS[mood].sky[2]), 26, 60);
-
-    const grass = studio ? null : grassTexture();
-    if (grass) {
-      grass.wrapS = grass.wrapT = RepeatWrapping;
-      grass.repeat.set(46, 46);
-      grass.anisotropy = renderer.capabilities.getMaxAnisotropy();
-    }
-    const ground = plank(1, 1, std(MOODS[mood].lawn, 1, { map: grass }), 0, 0, -0.06);
-    ground.geometry.dispose();
-    ground.geometry = new CircleGeometry(58, 64);
-    environment.add(ground);
+    sky.visible = !studio;
+    lawnShadow.visible = !studio;
+    scene.background = studio ? new Color(0xeef0ee) : null;
     if (studio) {
-      environment.add(plank(W + 3, D + 3, std(0xe4e7e5, 0.9), 0, -D / 2, -0.002));
+      environment.add(floor(W + 3, D + 3, std(0xe4e7e5, 0.9), 0, -D / 2, -0.002));
       return;
     }
 
-    const plaster = std(cfg.env === 'interior' ? 0xd9d1c4 : 0xe9e3d8, 0.95);
-    const frame = std(0x26272a, 0.5, { metalness: 0.4 });
-    const glow = std(0xfff2dc, 0.6, { emissive: new Color(0xffc27a), emissiveIntensity: evening ? 2.4 : 0.2 });
-    const back = -D - (box4 ? 1.7 : 0.14);
-    const sofaWidth = Math.min(2.2, Math.max(1.3, W * 0.45));
+    const frame = std(0x1d1f22, 0.4, { metalness: 0.65 });
+    const glow = std(0xfff2dc, 0.6, { emissive: new Color(0xffc27a), emissiveIntensity: evening ? 3 : 0.2 });
+    const sofaWidth = Math.min(2.3, Math.max(1.35, W * 0.46));
     const spread = Math.max(W / 2, 1.6);
 
     if (cfg.env === 'interior') {
       // A living room seen through the glazing; the camera stands in the neighbouring room.
-      environment.add(tiles(W + 8, D + 8, -D / 2 + 1.5));
+      environment.add(floor(W + 8, D + 8, surface('parquet', W + 8, D + 8, 2.6, { roughness: 0.4 }), 0, -D / 2 + 1.5, -0.002));
       const roomBack = -D - 1.2;
       const ceiling = H + 0.45;
       const sideW = 2.2;
       for (const s of [-1, 1]) {
         // A glazed side wall stays visible: no masonry in front of it.
         if (cfg.walls.some((w) => w.id === (s < 0 ? 'left' : 'right'))) continue;
-        environment.add(box(sideW, ceiling, 0.16, plaster, s * (W / 2 + 0.07 + sideW / 2), ceiling / 2, -0.04));
+        environment.add(slab('plaster', sideW, ceiling, 0.16, 1.6, s * (W / 2 + 0.07 + sideW / 2), ceiling / 2, -0.04));
       }
-      environment.add(box(W + 0.14, ceiling - H - 0.02, 0.16, plaster, 0, (ceiling + H + 0.02) / 2, -0.04));
+      environment.add(slab('plaster', W + 0.14, ceiling - H - 0.02, 0.16, 1.6, 0, (ceiling + H + 0.02) / 2, -0.04));
 
-      // Back wall: shelving niche on the left, tall window with the garden on the right.
+      // Back wall: shelving niche on the left, tall window to the garden on the right.
       houseWall = new Group();
       const roomW = W + 2.4;
-      const winW = roomW * 0.42;
+      const winW = roomW * 0.46;
       const solid = roomW - winW;
-      houseWall.add(box(solid, ceiling, 0.1, plaster, -roomW / 2 + solid / 2, ceiling / 2, roomBack));
-      houseWall.add(box(winW, ceiling - H, 0.1, plaster, roomW / 2 - winW / 2, (ceiling + H) / 2, roomBack));
-      for (let i = 0; i <= 3; i++) houseWall.add(box(0.05, H, 0.07, frame, roomW / 2 - (winW * i) / 3, H / 2, roomBack + 0.02));
-      houseWall.add(slatPanel(solid * 0.26, ceiling - 0.05, -roomW / 2 + solid * 0.14, roomBack + 0.08));
+      houseWall.add(slab('plaster', solid, ceiling, 0.1, 1.6, -roomW / 2 + solid / 2, ceiling / 2, roomBack, { color: 0xeee7da }));
+      houseWall.add(slab('plaster', winW, ceiling - H, 0.1, 1.6, roomW / 2 - winW / 2, (ceiling + H) / 2, roomBack));
+      for (let i = 0; i <= 2; i++) houseWall.add(box(0.05, H, 0.07, frame, roomW / 2 - (winW * i) / 2, H / 2, roomBack + 0.02));
+      const timber = surface('cladding', 0.06, H, 1.4, { color: 0xd9c3ae, roughness: 0.5 });
+      const slats = solid * 0.28;
+      for (let i = 0, n = Math.floor(slats / 0.1); i < n; i++) houseWall.add(box(0.055, ceiling - 0.05, 0.05, timber, -roomW / 2 + (i + 0.5) * (slats / n), ceiling / 2, roomBack + 0.09));
       const niche = solid * 0.55;
-      const nx = -roomW / 2 + solid * 0.6;
-      houseWall.add(box(niche, H * 0.95, 0.04, std(0x3a2a20, 0.6), nx, (H * 0.95) / 2, roomBack + 0.07));
-      const shelf = std(0xb08a5e, 0.45);
-      [0.52, 0.66, 0.8].forEach((level, i) => {
-        houseWall.add(box(niche * 0.86, 0.035, 0.28, shelf, nx, H * level, roomBack + 0.2));
-        houseWall.add(box(niche * 0.86, 0.008, 0.02, glow, nx, H * level - 0.025, roomBack + 0.32));
+      const nx = -roomW / 2 + solid * 0.63;
+      houseWall.add(slab('cladding', niche, H * 0.95, 0.04, 2, nx, (H * 0.95) / 2, roomBack + 0.07, { color: 0x6f5a4a }));
+      const shelf = surface('cladding', 2, 0.3, 2, { color: 0xe8d8c4 });
+      [0.5, 0.66, 0.82].forEach((level, i) => {
+        houseWall.add(box(niche * 0.88, 0.035, 0.28, shelf, nx, H * level, roomBack + 0.22));
+        houseWall.add(box(niche * 0.88, 0.008, 0.02, glow, nx, H * level - 0.025, roomBack + 0.34));
         const rnd = random(31 + i);
-        for (let k = 0; k < 6; k++) {
-          houseWall.add(box(0.05, 0.16 + rnd() * 0.1, 0.18, std([0xe8e0d2, 0x8a7a68, 0x4b4e52][k % 3], 0.7), nx - niche * 0.3 + i * niche * 0.2 + k * 0.06, H * level + 0.12, roomBack + 0.2));
+        for (let k = 0; k < 7; k++) {
+          const tall = 0.17 + rnd() * 0.1;
+          houseWall.add(box(0.04, tall, 0.17, std([0xe8e0d2, 0x8a7a68, 0x3f4a50][k % 3], 0.7), nx - niche * 0.34 + i * niche * 0.22 + k * 0.048, H * level + 0.018 + tall / 2, roomBack + 0.22));
         }
-        houseWall.add(cylinder(0.05, 0.09, 0.22, std(0x5d544b, 0.5), nx + niche * (0.3 - i * 0.22), H * level + 0.13, roomBack + 0.2));
+        houseWall.add(prop('potted_plant_04', 0.2, nx + niche * (0.3 - i * 0.24), roomBack + 0.22, i, H * level + 0.018));
       });
       environment.add(houseWall);
-      environment.add(plank(Math.min(3.4, W * 0.75), 2.2, std(0xb9ab97, 1), 0, roomBack + 1.45));
-      environment.add(sofa(sofaWidth, roomBack + 0.75), coffeeTable(0.15, roomBack + 1.7));
-      // Indoor plant.
-      const plant = new Group();
-      plant.add(cylinder(0.2, 0.15, 0.55, std(0xcabfae, 0.8), 0, 0.275, 0));
-      const leaves = foliage(260, 0.4, 0.55, 0.19, [0x3f6b3a, 0x558249, 0x2f5530], 12);
-      leaves.position.y = 1.15;
-      plant.add(leaves);
-      plant.position.set(Math.min(W / 2 - 0.35, sofaWidth / 2 + 0.55), 0, roomBack + 0.55);
-      environment.add(plant);
-      // Garden behind the window.
-      environment.add(tree(W / 2 - 0.3, roomBack - 3.2, 1.15, 51), tree(W / 2 + 1.6, roomBack - 5, 1.5, 52), tree(W / 2 - 2.2, roomBack - 6, 1.3, 53));
+      environment.add(lounge(sofaWidth, -0.15, roomBack + 0.75));
+      environment.add(prop('potted_plant_01', 1.35, Math.min(W / 2 - 0.35, sofaWidth / 2 + 0.6), roomBack + 0.55));
+      environment.add(prop('potted_plant_02', 0.55, -Math.min(W / 2 - 0.3, sofaWidth / 2 + 0.55), roomBack + 0.7, 1.2));
       return;
     }
 
     // ---------- terrace ----------
-    const deck = deckTexture();
-    deck.wrapS = deck.wrapT = RepeatWrapping;
-    const deckD = D + (box4 ? 2.6 : 1.9);
-    deck.repeat.set((W + 2.6) / 1.2, deckD / 1.2);
-    deck.anisotropy = renderer.capabilities.getMaxAnisotropy();
-    environment.add(plank(W + 2.6, deckD, std(0xffffff, 0.6, { map: deck }), 0, -D + deckD / 2 - 0.4, -0.002));
-    environment.add(box(W + 2.6, 0.06, deckD, std(0x6b5340, 0.8), 0, -0.036, -D + deckD / 2 - 0.4));
+    const deckD = D + (box4 ? 2.4 : 1.9);
+    const deckW = W + 2.6;
+    const deckZ = -D + deckD / 2 - (box4 ? 1.1 : 0.4);
+    environment.add(floor(deckW, deckD, surface('deck', deckW, deckD, 1.8, { roughness: 0.55 }), 0, deckZ));
+    environment.add(box(deckW, 0.06, deckD, std(0x4f3b2c, 0.85), 0, -0.033, deckZ));
 
-    // Flat roof with a dark fascia on corner columns.
-    const half = W / 2 + 0.17;
-    const roofD = D + 0.5;
-    const roof = box(W + 0.9, 0.2, roofD, std(0x2b2c2e, 0.6, { metalness: 0.3 }), 0, H + 0.13, -D / 2);
-    environment.add(roof);
-    environment.add(box(W + 0.7, 0.02, roofD - 0.2, std(0xe8e1d4, 0.9), 0, H + 0.02, -D / 2));
-    const column = std(0xe6e0d5, 0.85);
+    // Flat roof with a dark fascia, timber ceiling, slim columns.
+    const half = W / 2 + 0.14;
+    const roofD = D + 0.42;
+    environment.add(box(W + 0.72, 0.2, roofD, frame, 0, H + 0.13, -D / 2));
+    environment.add(slab('cladding', W + 0.56, 0.02, roofD - 0.16, 1.6, 0, H + 0.022, -D / 2, { color: 0xe6d3c0 }));
     for (const x of [-half, half]) {
-      for (const z of [0, -D]) environment.add(box(0.2, H + 0.04, 0.2, column, x, (H + 0.04) / 2, z));
+      for (const z of [0, -D]) environment.add(box(0.13, H + 0.04, 0.13, frame, x, (H + 0.04) / 2, z));
     }
-    for (let i = -1; i <= 1; i++) environment.add(cylinder(0.05, 0.05, 0.012, glow, i * W * 0.3, H + 0.005, -0.45));
+    for (let i = -1; i <= 1; i++) environment.add(cylinder(0.045, 0.045, 0.012, glow, i * W * 0.3, H + 0.005, -0.5));
 
-    // House facade behind the terrace (a free-standing gazebo has none).
     if (!box4) {
-      houseWall = new Group();
-      const wallW = W + 1.2;
-      const wallH = H + 0.2;
-      houseWall.add(box(wallW, wallH, 0.2, plaster, 0, wallH / 2, back - 0.02));
-      houseWall.add(box(wallW + 0.3, 0.16, 0.4, frame, 0, wallH + 0.08, back));
-      houseWall.add(slatPanel(wallW * 0.24, wallH, -wallW * 0.34, back + 0.1));
-      const doorW = Math.min(1.9, W * 0.38);
-      const dx = wallW * 0.1;
-      const pane = std(0x2f3d45, 0.06, { metalness: 0.7, emissive: new Color(evening ? 0xffb45e : 0x000000), emissiveIntensity: evening ? 0.7 : 0 });
-      houseWall.add(box(doorW + 0.1, 2.16, 0.04, frame, dx, 1.08, back + 0.1));
-      for (const x of [-doorW / 4, doorW / 4]) {
-        houseWall.add(box(doorW / 2 - 0.05, 2.06, 0.02, pane, dx + x, 1.07, back + 0.13));
-        houseWall.add(box(0.025, 0.5, 0.03, frame, dx + x * 0.25, 1.05, back + 0.16));
-      }
-      for (const x of [dx - doorW / 2 - 0.25, dx + doorW / 2 + 0.25]) houseWall.add(box(0.07, 0.22, 0.07, glow, x, 1.7, back + 0.13));
+      houseWall = house(W, H, -D - 0.14, evening);
       environment.add(houseWall);
     }
+    environment.add(lounge(sofaWidth, -Math.min(W * 0.14, 1), box4 ? -D / 2 - 0.45 : -D + 0.62));
 
-    const lounge = box4 ? -D / 2 - 0.2 : -D + 0.62;
-    const lx = -Math.min(W * 0.16, 1.1);
-    environment.add(plank(sofaWidth + 0.6, 1.5, std(0xc9bda9, 1), lx, lounge + 0.35));
-    const seat = sofa(sofaWidth, lounge);
-    seat.position.x = lx;
-    environment.add(seat, coffeeTable(lx + 0.45, lounge + 0.85));
-
-    // Garden: pots with grasses by the columns, bushes and trees around.
-    environment.add(grasses(-half - 0.45, 0.25, 61), grasses(half + 0.45, 0.25, 62));
+    // Planting around the deck.
+    environment.add(prop('potted_plant_01', 1.2, -half - 0.48, 0.25, 0.4), prop('potted_plant_02', 0.6, -half - 0.95, 0.55, 2));
+    environment.add(prop('potted_plant_01', 0.95, half + 0.5, 0.2, 2.6));
     const rnd = random(77);
     for (const side of [-1, 1]) {
-      for (let i = 0; i < 4; i++) {
-        environment.add(grasses(side * (spread + 1.5 + rnd() * 1.2), -D + i * 1.2 + rnd(), 70 + i + side, false));
+      for (let i = 0; i < 5; i++) {
+        const kind = ['grass_medium_02', 'shrub_01', 'fern_02'][(i + (side > 0 ? 1 : 0)) % 3];
+        const height = kind === 'shrub_01' ? 0.75 : kind === 'fern_02' ? 0.4 : 0.34;
+        environment.add(prop(kind, height + rnd() * 0.15, side * (spread + 1.75 + rnd() * 0.3), -D + 0.2 + i * ((D + 1.3) / 5), Math.PI / 2 + rnd() * 0.3, -0.06));
       }
     }
-    environment.add(
-      tree(-spread - 2.6, -D - 2.6, 1.5, 81), tree(spread + 2.2, -D - 3.2, 1.3, 82),
-      tree(-spread * 0.3, -D - 5.5, 1.9, 83), tree(spread + 4.5, -1.5, 1.2, 84), tree(-spread - 5, 0.5, 1.1, 85)
-    );
   };
 
   /* ---------- construction ---------- */
@@ -806,14 +805,13 @@ export function createScene(host, { onSashTap } = {}) {
 
   const applyMood = () => {
     const m = MOODS[mood];
-    sky.material.map?.dispose();
-    sky.material.map = skyTexture(m);
-    sky.material.needsUpdate = true;
-    hemi.color.set(m.hemi[0]);
-    hemi.groundColor.set(m.hemi[1]);
-    hemi.intensity = m.hemi[2];
+    if (m.sky !== null) sky.material.color.set(m.sky);
+    scene.environmentIntensity = m.env;
     sun.color.set(m.sun);
     sun.intensity = m.sunPower;
+    fill.color.set(mood === 'evening' ? 0x8c9ad0 : 0xdfeaff);
+    fill.intensity = m.fill;
+    hemi.intensity = m.hemi;
     renderer.toneMappingExposure = m.exposure;
   };
 
@@ -835,7 +833,7 @@ export function createScene(host, { onSashTap } = {}) {
   let envKey = '';
   let frameKey = '';
 
-  return {
+  const api = {
     update(cfg) {
       const first = !state;
       state = cfg;
@@ -873,6 +871,7 @@ export function createScene(host, { onSashTap } = {}) {
       const target = controls.target.clone();
       const size = renderer.getSize(new Vector2());
       const ratio = renderer.getPixelRatio();
+      stopRefining();
       renderer.setPixelRatio(1);
       renderer.setSize(1600, 1000, false);
       camera.aspect = 1.6;
@@ -896,4 +895,11 @@ export function createScene(host, { onSashTap } = {}) {
       invalidate();
     }
   };
+
+  // Plants and the table arrive after the first picture; the surroundings are then rebuilt.
+  modelsReady.then(() => {
+    envKey = '';
+    if (state) api.update(state);
+  });
+  return api;
 }

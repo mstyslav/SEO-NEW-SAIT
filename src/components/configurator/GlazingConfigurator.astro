@@ -114,7 +114,7 @@ const swatches = { glass: { clear: '#d9eeec', graphite: '#4a5157', bronze: '#a57
       <button type="button" data-tab="drawing" aria-pressed="false">{T.tabDrawing}</button>
       <span class="gz-sep"></span>
       {Object.entries(T.views).map(([k, v]) => <button type="button" data-view={k}>{v}</button>)}
-      <button type="button" data-dims aria-pressed="true">{T.dims}</button>
+      <button type="button" data-dims aria-pressed="false">{T.dims}</button>
     </div>
     <p class="gz-hint">{T.hint}</p>
   </div>
