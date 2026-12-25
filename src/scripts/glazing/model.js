@@ -47,8 +47,12 @@ export const OPENINGS = ['left', 'center', 'right'];
 export const LIMITS = { minWidth: 1000, maxWidth: 10000, minHeight: 1000 };
 /** Narrowest sash the configurator offers, mm. */
 const MIN_SASH = 400;
-/** Sliding systems run on 3 or 5 tracks, so one parking side holds at most 5 sashes. */
-const TRACKS_PER_SIDE = 5;
+/**
+ * Sliding systems (owner rule 2026-12-25): 3 or 5 sashes parking to one side, 6 or 10 opening
+ * from the centre (3+3, 5+5), and no other count. A sash is never wider than 1100 mm.
+ */
+const SLIDING_SASHES = { side: [3, 5], center: [6, 10] };
+const SLIDING_MAX_LEAF = 1100;
 const MAX_SASHES = 16;
 
 export const getSystem = (id) => SYSTEMS.find((s) => s.id === id) ?? SYSTEMS.find((s) => s.id === 'sliding-next');
@@ -62,7 +66,9 @@ export function normalize(input) {
   const notes = [];
   const rawW = toInt(input.width, 5000);
   const rawH = toInt(input.height, 2500);
-  const width = clamp(rawW, LIMITS.minWidth, LIMITS.maxWidth);
+  const leaf = system.type === 'sliding' ? Math.min(system.maxSash, SLIDING_MAX_LEAF) : system.maxSash;
+  const widest = system.type === 'sliding' ? Math.min(LIMITS.maxWidth, leaf * SLIDING_SASHES.center.at(-1)) : LIMITS.maxWidth;
+  const width = clamp(rawW, LIMITS.minWidth, widest);
   const height = clamp(rawH, LIMITS.minHeight, system.maxHeight);
   if (width !== rawW) notes.push('width');
   if (height !== rawH) notes.push('height');
@@ -71,6 +77,8 @@ export function normalize(input) {
   let minSashes;
   let maxSashes;
   let sashes;
+  let options = null;
+  let openings = OPENINGS;
 
   if (system.type === 'none') {
     minSashes = maxSashes = sashes = 0;
@@ -81,18 +89,23 @@ export function normalize(input) {
     const modules = Math.ceil(width / system.maxSash);
     opening = 'center';
     minSashes = maxSashes = sashes = modules;
+  } else if (system.type === 'sliding') {
+    // The smallest count is always possible on a narrow opening; larger ones need 400 mm per sash.
+    const fits = (list) => list.filter((n) => width / n <= leaf && (n === 3 || width / n >= MIN_SASH));
+    const side = fits(SLIDING_SASHES.side);
+    const center = fits(SLIDING_SASHES.center);
+    openings = OPENINGS.filter((o) => (o === 'center' ? center : side).length);
+    if (!openings.includes(opening)) {
+      notes.push(opening === 'center' ? 'side' : 'center');
+      opening = openings[0];
+    }
+    options = opening === 'center' ? center : side;
+    const wanted = toInt(input.sashes, options[0]);
+    sashes = options.find((n) => n >= wanted) ?? options.at(-1);
+    [minSashes, maxSashes] = [options[0], options.at(-1)];
   } else {
     minSashes = Math.max(2, Math.ceil(width / system.maxSash));
     maxSashes = Math.max(minSashes, Math.min(MAX_SASHES, Math.floor(width / MIN_SASH)));
-    if (system.type === 'sliding') {
-      if (minSashes > TRACKS_PER_SIDE && minSashes <= TRACKS_PER_SIDE * 2 && opening !== 'center') {
-        opening = 'center';
-        notes.push('center');
-      }
-      const cap = opening === 'center' ? TRACKS_PER_SIDE * 2 : TRACKS_PER_SIDE;
-      if (minSashes > cap) notes.push('split');
-      maxSashes = Math.max(minSashes, Math.min(maxSashes, cap));
-    }
     const wanted = toInt(input.sashes, Math.max(minSashes, Math.min(maxSashes, Math.round(width / Math.min(1000, system.maxSash)))));
     sashes = clamp(wanted, minSashes, maxSashes);
   }
@@ -109,6 +122,8 @@ export function normalize(input) {
     sashes,
     minSashes,
     maxSashes,
+    options,
+    openings,
     sashWidth: sashes ? Math.round(width / sashes) : 0,
     opening,
     tracks,

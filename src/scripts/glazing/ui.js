@@ -107,6 +107,7 @@ function init(root) {
     $$('[data-set]').forEach((b) => {
       const value = b.dataset.set === 'type' ? w.type : b.dataset.set === 'opening' ? w.opening : state[b.dataset.set];
       b.setAttribute('aria-pressed', String(b.dataset.value === value));
+      if (b.dataset.set === 'opening') b.disabled = !w.openings.includes(b.dataset.value);
     });
     $('[data-set="shape"][data-value="box"]').hidden = state.env === 'interior';
     $('[data-wall-block]').hidden = result.walls.length < 2;
@@ -184,7 +185,11 @@ function init(root) {
     else if (d.set === 'opening') target.opening = d.value;
     else if (d.set) state[d.set] = d.value;
     else if (d.wall) edit = d.wall;
-    else if (d.count) target.sashes = current().sashes + Number(d.count);
+    else if (d.count) {
+      const { sashes, options } = current();
+      // Sliding sashes step through the allowed layouts, other types one by one.
+      target.sashes = options ? options[options.indexOf(sashes) + Number(d.count)] ?? sashes : sashes + Number(d.count);
+    }
     else if (d.view) return scene?.setView(d.view);
     else if (d.full !== undefined) {
       const on = $('[data-viewport]').classList.toggle('gz-full');
@@ -275,25 +280,43 @@ function init(root) {
     sheet.setAttribute('role', 'dialog');
     sheet.setAttribute('aria-label', T.printTitle);
     const row = (a, b) => `<tr><td>${a}</td><td>${b}</td></tr>`;
-    const images = scene
-      ? `<div class="gz-offer-images"><img alt="${T.persp}" src="${scene.snapshot('angle')}"><img alt="${T.front}" src="${scene.snapshot('outside')}"></div>${drawings()}`
-      : drawings();
+    const today = new Date();
+    const date = today.toLocaleDateString('uk-UA');
+    const number = `КП-${date.split('.').reverse().join('')}-${String(today.getTime()).slice(-4)}`;
+    const cost = (value) => (value === undefined ? T.request : money(value));
+    const total = result.priced ? money(state.installation ? result.totalUah : result.productUah) : T.request;
+    const items = result.walls.filter((w) => w.type !== 'none').map((w) => [
+      `<b>${systemName(w)}</b><span>${result.walls.length > 1 ? `${T.wallNames[w.id]} · ` : ''}${w.width} × ${result.height} мм · ${w.price.areaM2.toFixed(2)} m²</span><span>${wallLine(w).split(', ').slice(2).join(', ')}</span><span>${T.glass}: ${T.glasses[state.glass]} · ${T.color}: ${T.colors[state.color]} · ${T.handle}: ${T.handles[state.handle]}</span>`,
+      cost(w.price.productUah)
+    ]);
+    if (state.installation) items.push([`<b>${T.installation}</b><span>${result.areaM2.toFixed(2)} m²</span>`, result.priced ? money(result.installationUah) : T.request]);
+    items.push([`<b>${T.delivery}</b>`, T.separately]);
+    const header = `<header><img src="/images/space-glass-brand-logo-250.jpg" alt="Space Glass"><div class="gz-offer-title"><h1>${T.printTitle}</h1><span>№ ${number} · ${date}</span></div><address>+38 (073) 425 14 00<br>info@space-glass.com.ua<br>space-glass.com.ua</address></header>`;
+    const renders = scene
+      ? `<div class="gz-offer-images"><img alt="${T.persp}" src="${scene.snapshot('angle')}"><img alt="${T.front}" src="${scene.snapshot('outside')}"></div>`
+      : '';
     sheet.innerHTML = `
       <div class="gz-offer-tools"><button type="button" class="button button--mint" data-offer-print>${T.pdf}</button>
       <button type="button" class="button button--outline" data-offer-close>${T.close}</button></div>
-      <div class="gz-offer-page">
-      <header><div><h1>Space Glass</h1><div>${T.printTitle} · ${T.product_name}</div></div>
-      <div>+38 (073) 425 14 00<br>info@space-glass.com.ua<br>space-glass.com.ua<br>${T.printDate}: ${new Date().toLocaleDateString('uk-UA')}</div></header>
-      <table class="gz-offer-price">${row(T.total, result.priced ? money(state.installation ? result.totalUah : result.productUah) : T.request)}</table>
-      <p><b>${state.installation ? T.withExtra : T.excluded}</b></p>
-      ${images}
-      <table>${specLines().map((l) => row(...l.split(/: (.*)/s).slice(0, 2))).join('')}
-      ${row(T.area, `${result.areaM2.toFixed(2)} m²`)}</table>
-      ${state.installation
-        ? `<table>${result.priced ? row(T.product, money(result.productUah)) + row(T.installationExtra, money(result.installationUah)) : ''}${row(T.delivery, T.separately)}</table>`
-        : `<h2>${T.extraTitle}</h2><table>${row(T.installationExtra, result.priced ? money(result.installationUah) : T.request)}${row(T.delivery, T.separately)}</table>`}
-      <p>${T.disclaimer}</p><p>${T.printLink}: <a href="${shareUrl()}">${shareUrl()}</a></p>
-      </div>`;
+      <section class="gz-offer-page">${header}
+        <div class="gz-offer-client"><span>${T.client}:</span><span>${T.object}:</span></div>
+        <table class="gz-offer-items"><thead><tr><th>№</th><th>${T.itemName}</th><th>${T.sum}</th></tr></thead>
+          <tbody>${items.map(([name, value], i) => `<tr><td>${i + 1}</td><td>${name}</td><td>${value}</td></tr>`).join('')}</tbody>
+          <tfoot><tr><td></td><td>${T.grandTotal} <small>${state.installation ? T.withExtra : T.excluded}</small></td><td>${total}</td></tr></tfoot></table>
+        ${state.installation ? '' : `<p class="gz-offer-extra">${T.extraTitle}: ${T.installationExtra} — <b>${result.priced ? money(result.installationUah) : T.request}</b></p>`}
+        ${renders}
+      </section>
+      <section class="gz-offer-page">${header}
+        <h2>${T.drawing}</h2>${drawings()}
+        <h2>${T.specTitle}</h2>
+        <table class="gz-offer-spec">${specLines().map((l) => row(...l.split(/: (.*)/s).slice(0, 2))).join('')}${row(T.area, `${result.areaM2.toFixed(2)} m²`)}</table>
+      </section>
+      <section class="gz-offer-page">${header}
+        <h2>${T.termsTitle}</h2>
+        <ol class="gz-offer-terms">${[...T.terms, state.installation ? T.termInstallIn : T.termInstallOut].map((t) => `<li>${t}</li>`).join('')}</ol>
+        <div class="gz-offer-sign"><span>${T.contractor}: Space Glass</span><span>${T.client}:</span></div>
+        <p class="gz-offer-link">${T.printLink}: <a href="${shareUrl()}">${shareUrl()}</a></p>
+      </section>`;
     document.body.appendChild(sheet);
     document.body.classList.add('gz-offer-open');
     sheet.querySelector('[data-offer-close]').addEventListener('click', closeOffer);

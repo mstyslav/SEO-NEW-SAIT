@@ -60,4 +60,19 @@ for (const s of SYSTEMS) {
 const gt = (width, sashes) => ({ system: 'giliotina-twin', width, sashes, opening: 'left' });
 assert.equal(encode({ shape: 'u', env: 'terrace', installation: true, height: 2500, glass: 'clear', color: '7016', handle: 'knob', walls: { front: gt(5000, 2), left: gt(3000, 1), right: gt(3000, 1) } }), 'um-2500-gt5000x2-gt3000x1-gt3000x1');
 for (const bad of ['', 'x', 'u-2500', 's-2500-zz1x1', 's-abc-sn5000x5']) assert.equal(decode(bad), null, `bad link ${bad}`);
+// Sliding layouts: 3 / 5 to one side, 6 / 10 from the centre, sash never wider than 1100 mm.
+for (const s of SYSTEMS.filter((s) => s.type === 'sliding')) {
+  for (let width = 1000; width <= 10000; width += 100) {
+    for (const opening of ['left', 'center', 'right']) {
+      for (const sashes of [undefined, 2, 4, 6, 8, 16]) {
+        const c = normalize({ system: s.id, width, sashes, opening });
+        assert.ok((c.opening === 'center' ? [6, 10] : [3, 5]).includes(c.sashes), `${s.id} ${width} ${opening}: ${c.sashes}`);
+        assert.ok(c.width / c.sashes <= Math.min(1100, s.maxSash), `${s.id} ${width}: leaf`);
+      }
+    }
+  }
+}
+const next = (width, opening, sashes) => { const c = normalize({ system: 'sliding-next', width, opening, sashes }); return [c.opening, c.sashes]; };
+assert.deepEqual([next(5000, 'left'), next(5500, 'left'), next(5000, 'center'), next(5600, 'left'), next(3000, 'right'), next(2000, 'center'), next(8000, 'left')],
+  [['left', 5], ['left', 5], ['center', 6], ['center', 6], ['right', 3], ['left', 3], ['center', 10]]);
 console.log('OK: glazing configurator (catalog limits, prices, layouts).');

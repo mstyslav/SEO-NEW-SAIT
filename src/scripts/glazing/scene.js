@@ -209,13 +209,22 @@ export async function createScene(host, { onSashTap } = {}) {
   /* ---------- rendering ---------- */
 
   const SAMPLES = small ? 16 : 32;
+  const FADE_FRAMES = 14;
   let sample = 0;
   let settle = 0;
   const jitter = random(123);
 
+  // The jittered frames are summed off screen; meanwhile the overlay holds the ordinary frame,
+  // so the visitor never sees the picture or its shadows tremble.
+  const average = document.createElement('canvas');
+  const averageContext = average.getContext('2d');
+
   const stopRefining = () => {
     clearTimeout(settle);
     sample = 0;
+  };
+  /** Called right after a live frame is drawn: both changes reach the screen together. */
+  const hideStill = () => {
     still.style.transition = 'none';
     still.style.opacity = '0';
   };
@@ -225,8 +234,13 @@ export async function createScene(host, { onSashTap } = {}) {
     if (!visible) return;
     const { width, height } = renderer.domElement;
     if (!sample) {
-      still.width = width;
-      still.height = height;
+      still.width = average.width = width;
+      still.height = average.height = height;
+      renderer.render(scene, camera);
+      stillContext.globalAlpha = 1;
+      stillContext.drawImage(renderer.domElement, 0, 0);
+      still.style.transition = 'none';
+      still.style.opacity = '1';
     }
     // Camera shifted by part of a pixel, sun within a small disc, sky light anywhere overhead.
     camera.setViewOffset(width, height, jitter() - 0.5, jitter() - 0.5, width, height);
@@ -240,15 +254,22 @@ export async function createScene(host, { onSashTap } = {}) {
     sun.position.copy(SUN);
     fill.position.copy(SKY_LIGHT);
     sample++;
-    stillContext.globalAlpha = 1 / sample;
-    stillContext.drawImage(renderer.domElement, 0, 0);
+    averageContext.globalAlpha = 1 / sample;
+    averageContext.drawImage(renderer.domElement, 0, 0);
     if (sample < SAMPLES) frame = requestAnimationFrame(refine);
     else {
-      still.style.transition = 'opacity .35s';
-      still.style.opacity = '1';
-      // The live canvas is left showing an ordinary frame, the average covers it.
-      renderer.render(scene, camera);
+      fade = 0;
+      frame = requestAnimationFrame(reveal);
     }
+  };
+  // The finished average replaces the ordinary frame gradually.
+  let fade = 0;
+  const reveal = () => {
+    frame = 0;
+    fade++;
+    stillContext.globalAlpha = 1 / (FADE_FRAMES - fade + 1);
+    stillContext.drawImage(average, 0, 0);
+    if (fade < FADE_FRAMES) frame = requestAnimationFrame(reveal);
   };
 
   const render = () => {
@@ -273,6 +294,7 @@ export async function createScene(host, { onSashTap } = {}) {
     // The house would block the view from indoors.
     if (houseWall) houseWall.visible = camera.position.z > houseLimit();
     renderer.render(scene, camera);
+    hideStill();
     if (more) invalidate();
     else settle = setTimeout(() => { if (!frame) frame = requestAnimationFrame(refine); }, 160);
   };
@@ -863,6 +885,7 @@ export async function createScene(host, { onSashTap } = {}) {
       const size = renderer.getSize(new Vector2());
       const ratio = renderer.getPixelRatio();
       stopRefining();
+      hideStill();
       renderer.setPixelRatio(1);
       renderer.setSize(1600, 1000, false);
       camera.aspect = 1.6;
