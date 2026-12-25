@@ -16,10 +16,10 @@ function init(root) {
   const state = {
     env: 'terrace', shape: 'straight', height: 2500,
     walls: { front: wall(5000, 5), left: wall(3000, 3), right: wall(3000, 3), back: wall(5000, 5) },
-    glass: 'clear', color: '7016', handle: 'knob', mood: 'day', dimensions: false
+    glass: 'clear', color: '7016', handle: 'knob', installation: false, mood: 'day', dimensions: false
   };
   const lastSystem = { sliding: 'sliding-next', folding: 'tiara-max', guillotine: 'giliotina-mono', fixed: 'fixed', none: 'none' };
-  const URL_KEYS = { e: 'env', f: 'shape', h: 'height', g: 'glass', c: 'color', k: 'handle' };
+  const URL_KEYS = { e: 'env', f: 'shape', h: 'height', g: 'glass', c: 'color', k: 'handle', i: 'installation' };
   const ALLOWED = { env: ENVIRONMENTS, shape: Object.keys(SHAPES), glass: Object.keys(T.glasses), color: Object.keys(T.colors), handle: Object.keys(T.handles) };
 
   // Restore a shared project from the link: ?f=left&front=sliding-next.5000.5.left…
@@ -27,7 +27,7 @@ function init(root) {
   for (const [key, field] of Object.entries(URL_KEYS)) {
     const value = query.get(key);
     if (value === null || (ALLOWED[field] && !ALLOWED[field].includes(value))) continue;
-    state[field] = field === 'height' ? Number(value) : value;
+    state[field] = field === 'installation' ? value === '1' : field === 'height' ? Number(value) : value;
   }
   for (const [id, target] of Object.entries(state.walls)) {
     const value = query.get(id);
@@ -50,7 +50,7 @@ function init(root) {
   const shareUrl = () => {
     const url = new URL(location.pathname, location.origin);
     for (const [key, field] of Object.entries(URL_KEYS)) {
-      url.searchParams.set(key, state[field]);
+      url.searchParams.set(key, field === 'installation' ? (state.installation ? '1' : '0') : state[field]);
     }
     for (const id of SHAPES[state.shape]) {
       const w = state.walls[id];
@@ -75,7 +75,7 @@ function init(root) {
     `${T.glass}: ${T.glasses[state.glass]}`,
     `${T.color}: ${T.colors[state.color]}`,
     `${T.handle}: ${T.handles[state.handle]}`,
-    `${T.installation}: ${T.notIncluded}`
+    `${T.installation}: ${state.installation ? T.included : T.notIncluded}`
   ];
 
   const drawings = () => result.walls
@@ -85,7 +85,8 @@ function init(root) {
   const render = (fromUser = true) => {
     if (state.env === 'interior' && state.shape === 'box') state.shape = 'u';
     if (!SHAPES[state.shape].includes(edit)) edit = 'front';
-    // Installation is calculated only to be shown apart: the price on the site never contains it.
+    // Installation is always calculated, so its price can be shown next to the checkbox;
+    // it joins the total only when the visitor ticks it.
     result = project({ ...state, installation: true }, rates);
     state.height = result.height;
     for (const w of result.walls) {
@@ -136,26 +137,30 @@ function init(root) {
     $('[data-current="glass"]').textContent = T.glasses[state.glass];
     $('[data-current="color"]').textContent = T.colors[state.color];
 
-    const total = result.priced ? money(result.productUah) : T.request;
+    const sum = state.installation ? result.totalUah : result.productUah;
+    const note = state.installation ? T.withExtra : T.excluded;
+    const total = result.priced ? money(sum) : T.request;
     $('[data-wall-rows]').innerHTML = result.walls
       .map((x) => `<div><dt>${T.wallNames[x.id]} · ${systemName(x)}</dt><dd>${x.price.priced ? money(x.price.productUah) : T.request}</dd></div>`)
       .join('');
     $('[data-area]').textContent = `${result.areaM2.toFixed(2)} m²`;
-    $('[data-installation]').textContent = result.priced ? money(result.installationUah) : T.request;
+    $$('[data-install]').forEach((box) => { box.checked = state.installation; });
+    $$('[data-install-price]').forEach((el) => { el.textContent = result.priced ? `+ ${money(result.installationUah)}` : ''; });
+    $('[data-total-note]').textContent = `(${note})`;
     $('[data-total]').textContent = total;
     $('[data-partial]').hidden = result.priced || !result.productUah;
-    $('[data-partial]').textContent = `${T.partial}: ${money(result.productUah)}`;
+    $('[data-partial]').textContent = `${T.partial}: ${money(sum)}`;
     $('[data-request-note]').hidden = result.priced;
     $('[data-project]').hidden = !result.priced || !result.productUah;
     $('[data-bar-title]').textContent = `${result.walls.length > 1 ? T.whole : systemName(w)} · ${T.kit}`;
     $('[data-bar-price]').textContent = total;
-    $('[data-bar-note]').textContent = T.excluded;
+    $('[data-bar-note]').textContent = note;
 
     const sizes = $('[data-sizes]:checked')?.value === 'own' ? T.sizesOwn : T.sizesMeasure;
     // "; " separates lines in the Telegram message (worker/index.ts). The link must stay here:
     // the anti-spam filter rejects links in the comment field.
     $('[data-field-config]').value = [...specLines(), sizes, `${T.printLink}: ${shareUrl()}`].join('; ');
-    $('[data-field-price]').value = `${total} (${T.excluded})`;
+    $('[data-field-price]').value = `${total} (${note})`;
 
     if (!$('[data-drawing]').hidden) $('[data-drawing]').innerHTML = drawings();
     scene?.update({ ...state, walls: result.walls });
@@ -206,6 +211,7 @@ function init(root) {
     scene?.setOpen(open, false);
   });
   $('[data-system]').addEventListener('change', (e) => { state.walls[edit].system = e.target.value; render(); });
+  $$('[data-install]').forEach((box) => box.addEventListener('change', (e) => { state.installation = e.target.checked; render(); }));
   $$('[data-sizes]').forEach((r) => r.addEventListener('change', () => render()));
   const resize = (id, value) => {
     if (id === 'height') state.height = value;
@@ -248,8 +254,8 @@ function init(root) {
       name: T.product_name,
       category: 'frameless_glazing',
       configuration: specLines().join(' · '),
-      price: result.productUah,
-      pricing: { locale, category: 'frameless_glazing', productName: T.product_name, parameters: structuredClone(state), areaM2: result.areaM2, productUah: result.productUah, extrasUah: 0, installationUah: 0, totalUah: result.productUah },
+      price: state.installation ? result.totalUah : result.productUah,
+      pricing: { locale, category: 'frameless_glazing', productName: T.product_name, parameters: structuredClone(state), areaM2: result.areaM2, productUah: result.productUah, extrasUah: 0, installationUah: state.installation ? result.installationUah : 0, totalUah: state.installation ? result.totalUah : result.productUah },
       quantity: 1
     });
     localStorage.setItem('spaceGlassProject', JSON.stringify(project));
@@ -281,13 +287,14 @@ function init(root) {
       <div class="gz-offer-page">
       <header><div><h1>Space Glass</h1><div>${T.printTitle} · ${T.product_name}</div></div>
       <div>+38 (073) 425 14 00<br>info@space-glass.com.ua<br>space-glass.com.ua<br>${T.printDate}: ${new Date().toLocaleDateString('uk-UA')}</div></header>
-      <table class="gz-offer-price">${row(T.total, result.priced ? money(result.productUah) : T.request)}</table>
-      <p><b>${T.excluded}</b></p>
+      <table class="gz-offer-price">${row(T.total, result.priced ? money(state.installation ? result.totalUah : result.productUah) : T.request)}</table>
+      <p><b>${state.installation ? T.withExtra : T.excluded}</b></p>
       ${images}
       <table>${specLines().map((l) => row(...l.split(/: (.*)/s).slice(0, 2))).join('')}
       ${row(T.area, `${result.areaM2.toFixed(2)} m²`)}</table>
-      <h2>${T.extraTitle}</h2>
-      <table>${row(T.installationExtra, result.priced ? money(result.installationUah) : T.request)}${row(T.delivery, T.separately)}</table>
+      ${state.installation
+        ? `<table>${result.priced ? row(T.product, money(result.productUah)) + row(T.installationExtra, money(result.installationUah)) : ''}${row(T.delivery, T.separately)}</table>`
+        : `<h2>${T.extraTitle}</h2><table>${row(T.installationExtra, result.priced ? money(result.installationUah) : T.request)}${row(T.delivery, T.separately)}</table>`}
       <p>${T.disclaimer}</p><p>${T.printLink}: <a href="${shareUrl()}">${shareUrl()}</a></p>
       </div>`;
     document.body.appendChild(sheet);

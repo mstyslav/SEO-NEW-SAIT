@@ -48,4 +48,7 @@ assert.equal(project({ shape: 'left', height: 3000, installation: true, walls },
 assert.equal(project({ shape: 'straight', height: 9000, installation: true, walls }, rates).height, 3000);
 const u = project({ shape: 'box', height: 2500, installation: true, walls }, rates).walls;
 assert.deepEqual(u.map((w) => w.width), [5000, 3000, 3000, 5000], 'opposite walls share a length');
+// Configurator installation: $70 × 46 UAH × 12.5 m² = 40 250; construction stays 124 040.
+const own = price(normalize({ system: 'sliding-next', width: 5000, height: 2500 }), { installation: true }, { ...rates, installationUsdM2: 70, installationRateUah: 46 });
+assert.deepEqual([own.productUah, own.installationUah, own.totalUah], [124040, 40250, 164290]);
 console.log('OK: glazing configurator (catalog limits, prices, layouts).');

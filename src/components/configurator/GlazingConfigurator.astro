@@ -16,7 +16,10 @@ const opening = framelessConfig.fields.find((f) => f.id === 'opening')!.options!
 const multiplier = (value: string) => opening.find((o) => o.value === value)!.multiplier;
 const rates = {
   productUsdM2: tariff.productUsdM2,
-  installationUsdM2: tariff.installationUsdM2,
+  // Installation in this configurator (owner decision 2026-12-25): $70 per m² at 46 UAH/$.
+  // The construction keeps the site-wide tariff and rate.
+  installationUsdM2: 70,
+  installationRateUah: 46,
   usdRateUah: USD_UAH,
   multipliers: { folding: multiplier('folding'), sliding: multiplier('sliding') }
 };
@@ -41,7 +44,7 @@ const T = {
     handle: 'Ручка', handles: { knob: 'Кнопка-кільце', bar: 'Ручка-скоба', none: 'Без ручки' },
     optionsNote: 'Тонування, колір і фурнітура уточнюються менеджером і можуть змінити вартість.',
     install: 'Монтаж', yes: 'Додати монтаж',
-    area: 'Площа', product: 'Конструкція', installation: 'Монтаж', total: 'Вартість конструкції', excluded: 'без монтажу та доставки', notIncluded: 'не входить у ціну', extraTitle: 'Окремо, не входить у вартість', installationExtra: 'Монтаж (орієнтовно)', delivery: 'Доставка', separately: 'розраховується окремо', viewOffer: 'Переглянути КП', offerShort: 'КП', close: 'Закрити', request: 'За запитом', none: 'Не вибрано',
+    area: 'Площа', product: 'Конструкція', installation: 'Монтаж', total: 'Вартість', excluded: 'без монтажу та доставки', notIncluded: 'не входить у ціну', extraTitle: 'Окремо, не входить у вартість', installationExtra: 'Монтаж (орієнтовно)', addInstall: 'Додати монтаж', withExtra: 'з монтажем, без доставки', delivery: 'Доставка', separately: 'розраховується окремо', viewOffer: 'Переглянути КП', offerShort: 'КП', close: 'Закрити', request: 'За запитом', none: 'Не вибрано',
     requestNote: 'Для цієї системи вартість рахує інженер після уточнення розмірів. Надішліть заявку — відповімо з пропозицією.',
     disclaimer: 'Попередній розрахунок не є офертою. Фінальна вартість підтверджується після заміру та перевірки технічного завдання. Доставка рахується окремо.',
     pdf: 'Зберегти PDF', pdfBusy: 'Готуємо…', share: 'Копіювати посилання', shared: 'Посилання скопійовано', add: 'Додати в проєкт', added: 'Додано в проєкт.', openCart: 'Відкрити',
@@ -76,7 +79,7 @@ const T = {
     handle: 'Ручка', handles: { knob: 'Кнопка-кольцо', bar: 'Ручка-скоба', none: 'Без ручки' },
     optionsNote: 'Тонировка, цвет и фурнитура уточняются менеджером и могут изменить стоимость.',
     install: 'Монтаж', yes: 'Добавить монтаж',
-    area: 'Площадь', product: 'Конструкция', installation: 'Монтаж', total: 'Стоимость конструкции', excluded: 'без монтажа и доставки', notIncluded: 'не входит в цену', extraTitle: 'Отдельно, не входит в стоимость', installationExtra: 'Монтаж (ориентировочно)', delivery: 'Доставка', separately: 'рассчитывается отдельно', viewOffer: 'Посмотреть КП', offerShort: 'КП', close: 'Закрыть', request: 'По запросу', none: 'Не выбрано',
+    area: 'Площадь', product: 'Конструкция', installation: 'Монтаж', total: 'Стоимость', excluded: 'без монтажа и доставки', notIncluded: 'не входит в цену', extraTitle: 'Отдельно, не входит в стоимость', installationExtra: 'Монтаж (ориентировочно)', addInstall: 'Добавить монтаж', withExtra: 'с монтажом, без доставки', delivery: 'Доставка', separately: 'рассчитывается отдельно', viewOffer: 'Посмотреть КП', offerShort: 'КП', close: 'Закрыть', request: 'По запросу', none: 'Не выбрано',
     requestNote: 'Для этой системы стоимость считает инженер после уточнения размеров. Отправьте заявку — ответим с предложением.',
     disclaimer: 'Предварительный расчёт не является офертой. Финальная стоимость подтверждается после замера и проверки технического задания. Доставка считается отдельно.',
     pdf: 'Сохранить PDF', pdfBusy: 'Готовим…', share: 'Копировать ссылку', shared: 'Ссылка скопирована', add: 'Добавить в проект', added: 'Добавлено в проект.', openCart: 'Открыть',
@@ -204,20 +207,16 @@ const swatches = { glass: { clear: '#d9eeec', graphite: '#4a5157', bronze: '#a57
       <div class="gz-seg">
         {Object.entries(T.moods).map(([k, v]) => <button type="button" data-set="mood" data-value={k}>{v}</button>)}
       </div>
+      <label class="gz-check"><input type="checkbox" data-install />{T.addInstall} <b data-install-price></b></label>
       <p class="gz-small">{T.optionsNote}</p>
     </section>
 
     <section class="gz-step gz-summary" data-pane="3" hidden>
       <dl data-wall-rows></dl>
       <dl><div><dt>{T.area}</dt><dd data-area></dd></div></dl>
-      <div class="gz-total"><span>{T.total} <small>({T.excluded})</small></span><strong data-total aria-live="polite"></strong></div>
-      <div class="gz-extra">
-        <b>{T.extraTitle}</b>
-        <dl>
-          <div><dt>{T.installationExtra}</dt><dd data-installation></dd></div>
-          <div><dt>{T.delivery}</dt><dd>{T.separately}</dd></div>
-        </dl>
-      </div>
+      <label class="gz-check"><input type="checkbox" data-install />{T.addInstall} <b data-install-price></b></label>
+      <div class="gz-total"><span>{T.total} <small data-total-note></small></span><strong data-total aria-live="polite"></strong></div>
+      <p class="gz-small">{T.delivery}: {T.separately}.</p>
       <p class="gz-small" data-partial hidden></p>
       <p class="gz-small" data-request-note hidden>{T.requestNote}</p>
       <div class="gz-actions">

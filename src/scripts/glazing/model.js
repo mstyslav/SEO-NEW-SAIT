@@ -124,7 +124,7 @@ export function price(config, { installation }, rates) {
   if (!system.priced) return { areaM2, priced: false };
   const multiplier = rates.multipliers[system.type];
   const productUah = Math.round(areaM2 * rates.productUsdM2 * multiplier * rates.usdRateUah);
-  const installationUah = installation ? Math.round(areaM2 * rates.installationUsdM2 * rates.usdRateUah) : 0;
+  const installationUah = installation ? Math.round(areaM2 * rates.installationUsdM2 * (rates.installationRateUah ?? rates.usdRateUah)) : 0;
   return { areaM2, priced: true, productUah, installationUah, totalUah: productUah + installationUah };
 }
 
