@@ -580,6 +580,8 @@ const swatches = { glass: { clear: '#d9eeec', graphite: '#4a5157', bronze: '#a57
     .gz-offer-tools{display:none}
     .gz-offer-page{width:210mm;height:296.5mm;margin:0;box-shadow:none;transform:none;break-inside:avoid}
     .gz-offer-page + .gz-offer-page{break-before:page}
+    /* The whole sheet shrinks as one, so its layout does not change. */
+    #gz-print.gz-own-margins .gz-offer-page{zoom:.93;margin:0 auto}
     #gz-print *{print-color-adjust:exact;-webkit-print-color-adjust:exact}
     @page{size:A4;margin:0}
   }
