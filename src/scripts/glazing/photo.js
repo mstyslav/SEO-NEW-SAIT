@@ -16,7 +16,7 @@ export const PHOTOS = {
   interior: {
     file: 'scene-interior.webp',
     size: [1671, 941],
-    front: { quad: [[373, 178], [1588, 10], [1588, 770], [373, 690]], depth: [900, 430] }
+    front: { quad: [[361, 136], [1495, 57], [1495, 736], [361, 705]], depth: [900, 430] }
   }
 };
 
