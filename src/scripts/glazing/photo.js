@@ -11,13 +11,6 @@ export const PHOTOS = {
     size: [1671, 941],
     front: { quad: [[255, 264], [1122, 166], [1122, 783], [255, 702]], depth: [1840, 539] },
     right: { quad: [[1177, 170], [1509, 355], [1509, 662], [1177, 785]], depth: [-1867, 504] }
-  },
-  interior: {
-    file: 'scene-interior.webp',
-    // What stands in the room before the glazing, drawn over it.
-    over: 'scene-interior-front.webp',
-    size: [1671, 941],
-    front: { quad: [[350, 118], [1505, 40], [1505, 742], [350, 708]], depth: [900, 430] }
   }
 };
 
@@ -56,9 +49,47 @@ const TERRACE = {
   }
 };
 
+/** The same for the interior (owner 2026-12-25): the partition follows the outline in the ceiling. */
+const ROOM = {
+  straight: {
+    file: 'scene-interior-straight.webp',
+    over: 'scene-interior-straight-front.webp',
+    size: [1086, 1448],
+    front: { quad: [[205, 615], [965, 581], [965, 1002], [205, 968]], depth: [600, 790] }
+  },
+  left: {
+    file: 'scene-interior-box.webp',
+    size: [1086, 1448],
+    front: { quad: [[239, 609], [985, 542], [985, 1020], [239, 958]], depth: [1190, 790] },
+    left: { quad: [[457, 676], [239, 609], [239, 958], [457, 919]], depth: [3000, 790] }
+  },
+  right: {
+    file: 'scene-interior-right.webp',
+    over: 'scene-interior-right-front.webp',
+    size: [1086, 1448],
+    front: { quad: [[112, 621], [732, 562], [732, 1022], [112, 962]], depth: [1129, 790] },
+    right: { quad: [[732, 562], [922, 671], [922, 911], [732, 1022]], depth: [-1668, 790] }
+  },
+  u: {
+    file: 'scene-interior-box.webp',
+    size: [1086, 1448],
+    front: { quad: [[239, 609], [794, 559], [794, 1004], [239, 958]], depth: [1190, 790] },
+    left: { quad: [[457, 676], [239, 609], [239, 958], [457, 919]], depth: [3000, 790] },
+    right: { quad: [[794, 559], [950, 650], [950, 920], [794, 1004]], depth: [-1772, 790] }
+  },
+  box: {
+    file: 'scene-interior-box.webp',
+    size: [1086, 1448],
+    front: { quad: [[239, 609], [794, 559], [794, 1004], [239, 958]], depth: [1190, 790] },
+    left: { quad: [[457, 676], [239, 609], [239, 958], [457, 919]], depth: [3000, 790] },
+    right: { quad: [[794, 559], [950, 650], [950, 920], [794, 1004]], depth: [-1772, 790] }
+  }
+};
+
 /** The picture of a project. The wide terrace picture stays for a straight wall on a wide screen. */
 export function photoFor(env, shape, aspect) {
-  if (env !== 'terrace') return PHOTOS[env];
+  if (env === 'interior') return ROOM[shape] ?? ROOM.straight;
+  if (env !== 'terrace') return undefined;
   return shape === 'straight' && aspect >= 1 ? PHOTOS.terrace : TERRACE[shape] ?? PHOTOS.terrace;
 }
 

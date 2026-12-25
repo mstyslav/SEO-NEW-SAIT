@@ -9,3 +9,5 @@ no attribution required. Downloaded 2026-12-25, then resized and compressed.
 - *.glb: models of the same name (meshopt + WebP via gltf-transform)
 - scene-terrace-{straight,left,right-2,box}.webp: the owner's upright terrace pictures
   (2026-12-25), one per footprint of the glazing, placed by src/scripts/glazing/photo.js
+- scene-interior-{straight,right,box}.webp: the owner's upright interiors (2026-12-25); box also
+  serves the left and U shapes. The *-front.webp cut-outs are what stands before the glazing.
