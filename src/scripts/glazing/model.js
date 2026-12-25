@@ -198,6 +198,13 @@ export function hardware(walls, state, table, usdRateUah) {
 }
 
 /**
+ * Where the fixators of a sliding wall go (seen from outside). The sash at the parking side runs on
+ * the track nearest to the room and takes the short one; the sash at the other end runs on the
+ * farthest track and takes the long one.
+ */
+export const fixatorSides = (opening) => (opening === 'right' ? { short: 'right', long: 'left' } : { short: 'left', long: 'right' });
+
+/**
  * Glass and profile surcharges per m² (src/pricing/configs/glazing-finishes.json), for the walls
  * that have a price at all.
  */

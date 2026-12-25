@@ -19,7 +19,8 @@ const EXTRAS = {
   color: ['c', ['7016', '9005', '9016', 'anodized']],
   handle: ['k', ['knob', 'bar', 'none', 'knob45', 'knobSolid', 'disc', 'bar600']],
   lock: ['x', ['none', 'latch', 'key']],
-  stopper: ['y', ['none', 'short', 'long']],
+  // 'long' is only read from links sent before the fixators became one set (short + long).
+  stopper: ['y', ['none', 'set', 'long']],
   overlap: ['o', ['13', '25']],
   seal: ['d', ['one', 'two']],
   jamb: ['j', ['felt', 'none']]
@@ -92,6 +93,7 @@ export function decodeShort(code) {
       state[field] = value;
     }
   }
+  if (state.stopper === 'long') state.stopper = 'set';
   return at === bits.length ? state : null;
 }
 
@@ -127,5 +129,6 @@ export function decode(code) {
     const value = found?.[1][1][Number(part.slice(1))];
     if (value) state[found[0]] = value;
   }
+  if (state.stopper === 'long') state.stopper = 'set';
   return state;
 }

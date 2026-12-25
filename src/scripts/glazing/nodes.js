@@ -11,7 +11,7 @@ import {
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
-export const NODES = ['corner', 'track', 'joint', 'handle', 'stopper'];
+export const NODES = ['corner', 'track', 'joint', 'handle', 'stopper', 'stopperLong'];
 
 export function createNodes(host, palette) {
   const renderer = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
@@ -188,16 +188,27 @@ export function createNodes(host, palette) {
       const arrows = o.handle === 'none' ? [] : [{ at: [0, 0.02, 0.62], to: [0, 0, -1] }, { at: [0, 0.02, -0.62], to: [0, 0, 1] }];
       return { parts, arrows, view: [3.3, 1.1, 4.2], target: [0, -0.15, 0] };
     },
-    fixator(o) {
-      const reach = o.stopper === 'long' ? 1.5 : 0.7;
-      const body = [box(0.92, 0.54, 0.34, steel, 0, 0, 0), rod(0.2, 0.32, steel, 0.24, 0, 0.32, 'z'), rod(0.155, 0.04, rubber, 0.24, 0, 0.5, 'z'), rod(0.09, reach, steel, 0.24, 0, -0.17 - reach / 2, 'z')];
-      for (const y of [-0.13, 0.13]) {
-        const hole = new Mesh(new TorusGeometry(0.06, 0.018, 10, 24), rubber);
-        hole.position.set(-0.28, y, 0.175);
-        body.push(hole);
-      }
-      const screws = [-0.13, 0.13].flatMap((y) => [rod(0.035, 0.6, rubber, -0.28, y, 0.75, 'z'), rod(0.08, 0.06, rubber, -0.28, y, 1.07, 'z')]);
-      return { parts: [{ key: 'body', items: body, away: [0, 0, 0], at: [0, 0.5, 0] }, { key: 'selfTap', items: screws, away: [0, 0, 0.3], at: [-0.6, 0.3, 1] }], view: [3.2, 1.6, 2.6], target: [0, 0, o.stopper === 'long' ? -0.45 : 0] };
+    // The set as delivered: the short fixator above, the long one below.
+    fixator() {
+      const one = (reach, y) => {
+        const body = [box(0.92, 0.54, 0.34, steel, 0, y, 0), rod(0.2, 0.32, steel, 0.24, y, 0.32, 'z'), rod(0.155, 0.04, rubber, 0.24, y, 0.5, 'z'), rod(0.09, reach, steel, 0.24, y, -0.17 - reach / 2, 'z')];
+        for (const d of [-0.13, 0.13]) {
+          const hole = new Mesh(new TorusGeometry(0.06, 0.018, 10, 24), rubber);
+          hole.position.set(-0.28, y + d, 0.175);
+          body.push(hole);
+        }
+        return body;
+      };
+      const screws = [0.42, -0.42].flatMap((y) => [-0.13, 0.13].flatMap((d) => [rod(0.035, 0.6, rubber, -0.28, y + d, 0.75, 'z'), rod(0.08, 0.06, rubber, -0.28, y + d, 1.07, 'z')]));
+      return {
+        parts: [
+          { key: 'fixShort', items: one(0.7, 0.42), away: [0, 0, 0], at: [0.62, 0.6, 0.2] },
+          { key: 'fixLong', items: one(1.5, -0.42), away: [0, 0, 0], at: [0.62, -0.6, 0.2] },
+          { key: 'selfTap', items: screws, away: [0, 0, 0.3], at: [-0.6, 0.75, 1] }
+        ],
+        view: [3.9, 1.8, 2.9],
+        target: [0, 0, -0.35]
+      };
     },
     // Fixator (PanoramGlass assembly scheme, step 19): a body screwed to the side profile at the
     // bottom, room side; its pin passes through the profile into the end of the sash's bottom rail.
@@ -206,7 +217,7 @@ export function createNodes(host, palette) {
       const depth = rails * 0.32 + 0.2;
       const front = depth / 2;
       const grooves = Array.from({ length: rails }, (_, i) => (i - (rails - 1) / 2) * 0.32);
-      const long = o.stopper === 'long';
+      const long = o.pin === 'long';
       // Short pin: the sash on the nearest track; long pin: the sash on the farthest one.
       const z = long ? grooves[0] : grooves[rails - 1];
       const x = -1.08;
@@ -251,6 +262,11 @@ export function createNodes(host, palette) {
       };
     }
   };
+
+  // The two ends of the opening: the same mounting with a short and with a long pin.
+  const mounting = builders.stopper;
+  builders.stopper = (o) => mounting({ ...o, pin: 'short' });
+  builders.stopperLong = (o) => mounting({ ...o, pin: 'long' });
 
   const red = material(0xd23b2f, 0.45);
   /** An arrow of the assembly scheme: shaft and head pointing along `to`. */

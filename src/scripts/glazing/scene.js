@@ -13,6 +13,7 @@ import {
   RepeatWrapping, Scene, ShadowMaterial, Sprite, SpriteMaterial, SRGBColorSpace, TextureLoader,
   TorusGeometry, Vector2, Vector3, WebGLRenderer
 } from 'three';
+import { fixatorSides } from './model.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -58,15 +59,15 @@ const canvasTexture = (w, h, draw) => {
   return texture;
 };
 
-const labelSprite = (text) => {
+const labelSprite = (text, fill = 'rgba(255,255,255,.94)', ink = '#17201c') => {
   const texture = canvasTexture(512, 128, (g, w, h) => {
     g.font = '600 56px system-ui, sans-serif';
     const tw = g.measureText(text).width + 56;
-    g.fillStyle = 'rgba(255,255,255,.94)';
+    g.fillStyle = fill;
     g.beginPath();
     g.roundRect((w - tw) / 2, 22, tw, 84, 42);
     g.fill();
-    g.fillStyle = '#17201c';
+    g.fillStyle = ink;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.fillText(text, w / 2, h / 2 + 2);
@@ -805,6 +806,14 @@ export async function createScene(host, { onSashTap } = {}) {
           knob.position.set(x, 0.085, -depth / 2 - 0.036);
           group.add(knob);
         }
+        // The set is one short and one long: say which side gets which.
+        const sides = fixatorSides(wall.opening);
+        (cfg.fixatorLabels ?? []).forEach((text, i) => {
+          const sprite = labelSprite(text, '#d23b2f', '#fff');
+          sprite.scale.set(1, 0.25, 1);
+          sprite.position.set((sides[i ? 'long' : 'short'] === 'left' ? -1 : 1) * (W / 2 - 0.24), 0.24, -depth / 2 - 0.05);
+          group.add(sprite);
+        });
       }
     }
 

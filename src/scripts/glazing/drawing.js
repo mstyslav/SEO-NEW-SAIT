@@ -1,5 +1,7 @@
+import { fixatorSides } from './model.js';
+
 /** Dimensioned front drawing (SVG, seen from outside) of the configured glazing. Units: mm. */
-export function drawingSvg(cfg, emptyText = '') {
+export function drawingSvg(cfg, emptyText = '', fixators = null) {
   const { width: W, height: H, sashes: n, type, opening } = cfg;
   const u = Math.max(W, H * 1.6) / 100; // text / stroke unit, so labels stay readable at any size
   const sw = W / n;
@@ -48,6 +50,23 @@ export function drawingSvg(cfg, emptyText = '') {
     text(x + sw / 2, H + u * 3.5, Math.round(sw), n > 8 ? 1.6 : 2);
   }
   if (type !== 'none') out.push(`<rect x="0" y="0" width="${W}" height="${H}" fill="none" stroke="#07583a" stroke-width="${u * 0.6}"/>`);
+
+  // Fixator set: a bright tag in each bottom corner, short on one side and long on the other.
+  if (fixators && type === 'sliding') {
+    const sides = fixatorSides(opening);
+    const size = u * 1.7;
+    for (const [kind, label] of Object.entries(fixators)) {
+      const width = label.length * size * 0.72 + size;
+      const left = sides[kind] === 'left';
+      const x = left ? u * 0.6 : W - width - u * 0.6;
+      const y = H - size * 2.4;
+      const pin = kind === 'long' ? u * 3.4 : u * 1.6;
+      const edge = left ? x : x + width;
+      out.push(`<rect x="${x}" y="${y}" width="${width}" height="${size * 1.7}" rx="${size * 0.35}" fill="#d23b2f"/>`);
+      out.push(`<text x="${x + width / 2}" y="${y + size * 1.2}" font-size="${size}" font-weight="800" font-family="system-ui,sans-serif" text-anchor="middle" fill="#fff">${label}</text>`);
+      out.push(`<line x1="${edge}" y1="${y - size * 0.6}" x2="${left ? edge + pin : edge - pin}" y2="${y - size * 0.6}" stroke="#d23b2f" stroke-width="${u * 0.9}" stroke-linecap="round"/>`);
+    }
+  }
 
   const top = -u * 4;
   line(0, top, W, top);

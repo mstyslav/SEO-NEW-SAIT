@@ -83,7 +83,7 @@ function init(root) {
   ];
 
   const drawings = () => result.walls
-    .map((w) => `<figure>${result.walls.length > 1 ? `<figcaption>${T.wallNames[w.id]}</figcaption>` : ''}${drawingSvg({ ...w, height: result.height }, T.types.none)}</figure>`)
+    .map((w) => `<figure>${result.walls.length > 1 ? `<figcaption>${T.wallNames[w.id]}</figcaption>` : ''}${drawingSvg({ ...w, height: result.height }, T.types.none, state.stopper === 'none' ? null : T.fixTags)}</figure>`)
     .join('');
 
   const hardwareName = (item) => (item.area
@@ -206,7 +206,7 @@ function init(root) {
     $('[data-field-price]').value = `${total} (${note})`;
 
     if (!$('[data-drawing]').hidden) $('[data-drawing]').innerHTML = drawings();
-    scene?.update({ ...state, walls: result.walls });
+    scene?.update({ ...state, walls: result.walls, fixatorLabels: state.stopper === 'none' ? [] : Object.values(T.fixTags) });
     if (fromUser && (location.search || location.pathname !== base)) history.replaceState(null, '', base);
   };
 
@@ -328,8 +328,8 @@ function init(root) {
     return { color, handle, lock, stopper, overlap, seal, jamb, rails: sliding?.tracks ?? 3 };
   };
   // Only the joints of what is chosen: no fixator node without one, no handle node without a handle or lock.
-  const nodeList = () => ['corner', 'track', 'joint', 'handle', 'stopper']
-    .filter((n) => (n !== 'stopper' || state.stopper !== 'none') && (n !== 'handle' || state.handle !== 'none' || state.lock !== 'none'));
+  const nodeList = () => ['corner', 'track', 'joint', 'handle', 'stopper', 'stopperLong']
+    .filter((n) => (!n.startsWith('stopper') || state.stopper !== 'none') && (n !== 'handle' || state.handle !== 'none' || state.lock !== 'none'));
   const nodeViewer = async () => {
     if (nodes) return nodes;
     const [{ createNodes }, { PROFILE_COLORS }] = await Promise.all([import('./nodes.js'), import('./scene.js')]);
@@ -391,7 +391,7 @@ function init(root) {
         const picture = (node, spread, closer) => `<img alt="${names[value]}" src="${viewer.snapshot(node, options, spread, { labels: false, closer }).image}">`;
         // The fixator: the part itself, then half apart on the profile, so the mounting is visible.
         slot.innerHTML = key === 'stopper'
-          ? `<figure>${picture('fixator', 0, 0.8)}<figcaption>${T.product}</figcaption></figure><figure>${picture('stopper', 0.55, 0.95)}<figcaption>${T.mounted}</figcaption></figure>`
+          ? `<figure>${picture('fixator', 0, 0.8)}<figcaption>${T.fixSet}</figcaption></figure>${['stopper', 'stopperLong'].map((n) => `<figure>${picture(n, 0.55, 0.95)}<figcaption>${T.nodes[n]}: ${T.mounted}</figcaption></figure>`).join('')}`
           : picture('handle', 0, value.startsWith('bar') ? 0.85 : 0.6);
       }
     } catch (error) {
@@ -487,7 +487,7 @@ function init(root) {
       const card = (title, value, name, closer) => `<figure><img alt="${title}" src="${viewer.snapshot(name, nodeOptions(), 0, { labels: false, closer }).image}"><figcaption><b>${title}:</b> ${value}</figcaption></figure>`;
       products = [
         state.handle === 'none' ? '' : card(T.handle, T.handles[state.handle], 'handle', state.handle.startsWith('bar') ? 0.85 : 0.6),
-        state.stopper === 'none' ? '' : card(T.hw.stopper, `${T.hwValues.stopper[state.stopper]}, ${T.perOpening}`, 'fixator', 0.8),
+        state.stopper === 'none' ? '' : card(T.hw.stopper, T.fixSet, 'fixator', 0.8),
         card(T.hw.seal, T.hwValues.seal[state.seal], 'joint', 1.05)
       ].join('');
     }
