@@ -3,7 +3,7 @@
  * drawn here to explain the construction: they are not manufacturing profiles. Units: 1 = 100 mm.
  */
 import {
-  ACESFilmicToneMapping, BoxGeometry, CanvasTexture, Color, CylinderGeometry, DirectionalLight,
+  ACESFilmicToneMapping, BoxGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DirectionalLight,
   ExtrudeGeometry, Group, HemisphereLight, Mesh, MeshPhysicalMaterial, MeshStandardMaterial,
   PerspectiveCamera, PMREMGenerator, Scene, Shape, Sprite, SpriteMaterial, SRGBColorSpace,
   TorusGeometry, Vector3, WebGLRenderer
@@ -166,7 +166,7 @@ export function createNodes(host, palette) {
         parts.push(
           { key: 'front', items: face(1), away: [0, 0, 1], at: [-0.55, 0.45, 0.2] },
           { key: 'back', items: face(-1), away: [0, 0, -1], at: [0.55, -0.45, -0.2] },
-          { key: 'washers', items: [-0.075, 0.075].map((z) => rod(0.13, 0.03, nylon, 0, 0, z, 'z')), away: [0.75, 0, 0], at: [0.05, -0.2, 0.1] }
+          { key: 'washers', items: [...[-0.075, 0.075].map((z) => rod(0.13, 0.03, nylon, 0, 0, z, 'z')), rod(0.035, 0.34, steel, 0, 0, 0, 'z')], away: [0.75, 0, 0], at: [0.05, -0.2, 0.1] }
         );
       }
       if (o.lock !== 'none') {
@@ -175,26 +175,72 @@ export function createNodes(host, palette) {
         if (o.lock === 'key') body.push(rod(0.055, 0.34, steel, 0, y, 0.48, 'z'), box(0.22, 0.14, 0.03, steel, 0, y, 0.7));
         parts.push({ key: o.lock === 'key' ? 'lockKey' : 'lockLatch', items: body, away: [0, -0.45, 0.55], at: [-0.4, y, 0.3] });
       }
-      return { parts, view: [3.3, 1.1, 4.2], target: [0, -0.15, 0] };
+      const arrows = o.handle === 'none' ? [] : [{ at: [0, 0.02, 0.62], to: [0, 0, -1] }, { at: [0, 0.02, -0.62], to: [0, 0, 1] }];
+      return { parts, arrows, view: [3.3, 1.1, 4.2], target: [0, -0.15, 0] };
     },
+    // Fixator (PanoramGlass assembly scheme, step 19): a body screwed to the side profile at the
+    // bottom, room side; its pin passes through the profile into the end of the sash's bottom rail.
     stopper(o) {
-      const length = o.stopper === 'long' ? 1.5 : 0.65;
-      const sill = [box(2.2, 0.09, 0.8, alu, 0, -1, 0), box(2.2, 0.16, 0.04, alu, 0, -0.88, -0.14)];
-      const shoe = profile(channel(0.2, 0.55, 0.04), 1.8);
-      shoe.position.set(0, -0.72, -0.14);
-      const sash = [shoe, box(1.76, 1.8, 0.1, glass, 0, 0.55, -0.14)];
-      const pin = [rod(0.05, length, steel, -0.55, -0.9 + length / 2, 0.06), box(0.22, 0.2, 0.16, alu, -0.55, -0.55, 0.04), rod(0.1, 0.14, alu, -0.55, -0.9 + length, 0.06)];
+      const rails = o.rails;
+      const depth = rails * 0.32 + 0.2;
+      const front = depth / 2;
+      const grooves = Array.from({ length: rails }, (_, i) => (i - (rails - 1) / 2) * 0.32);
+      const long = o.stopper === 'long';
+      // Short pin: the sash on the nearest track; long pin: the sash on the farthest one.
+      const z = long ? grooves[0] : grooves[rails - 1];
+      const x = -1.08;
+      const y = -0.7;
+      const jamb = [box(0.06, 1.5, depth, alu, -1.55, -0.2, 0), box(0.62, 1.5, 0.045, alu, -1.24, -0.2, front), box(0.62, 1.5, 0.045, alu, -1.24, -0.2, -front)];
+      for (let i = 0; i <= rails; i++) jamb.push(box(0.62, 0.16, 0.035, alu, -1.24, 0.63, -front + (depth * i) / rails));
+      jamb.push(box(0.62, 0.05, depth, alu, -1.24, 0.54, 0));
+      const sill = [box(2.9, 0.07, depth, alu, -0.1, -0.98, 0)];
+      for (const g of grooves) sill.push(box(2.9, 0.09, 0.04, alu, -0.1, -0.9, g), rod(0.025, 2.9, steel, -0.1, -0.84, g, 'x'));
+      const shoe = profile(channel(0.2, 0.55, 0.04), 2.1);
+      shoe.position.set(-0.07, -0.86, z);
+      const cap = box(0.16, 0.55, 0.22, nylon, -1.14, -0.585, z);
+      const holes = [-0.7, -0.5].map((h) => {
+        const ring = new Mesh(new TorusGeometry(0.055, 0.016, 10, 24), rubber);
+        ring.position.set(x, h, z + 0.115);
+        return ring;
+      });
+      const sash = [shoe, cap, ...holes, box(2.0, 1.5, 0.1, glass, -0.07, 0.42, z)];
+      const reach = front + 0.11 - z;
+      const body = [
+        box(0.46, 0.27, 0.17, steel, -1.2, y, front + 0.11),
+        rod(0.1, 0.16, steel, x, y, front + 0.27, 'z'),
+        rod(0.078, 0.02, rubber, x, y, front + 0.36, 'z'),
+        rod(0.045, reach, steel, x, y, front + 0.11 - reach / 2, 'z')
+      ];
+      const screws = [-0.065, 0.065].flatMap((d) => [rod(0.02, 0.34, rubber, -1.34, y + d, front + 0.08, 'z'), rod(0.045, 0.03, rubber, -1.34, y + d, front + 0.22, 'z')]);
+      const out = long ? 1.15 : 0.75;
       return {
         parts: [
-          { key: 'sill', items: sill, away: [0, -0.3, 0], at: [1.2, -0.95, 0.4] },
-          { key: 'sash', items: sash, away: [0, 0.3, -0.4], at: [0.55, 0.7, -0.1] },
-          { key: o.stopper === 'long' ? 'pinLong' : 'pinShort', items: pin, away: [-0.2, 0.15, 0.85], at: [-0.9, -0.9 + length, 0.1] },
-          { key: 'socket', items: [rod(0.11, 0.07, rubber, -0.55, -0.92, 0.06)], away: [-0.3, -0.05, 0.8], at: [-0.95, -1.05, 0.2] }
+          { key: 'jamb', items: jamb, away: [0, 0, 0], at: [-1.3, 0.85, front] },
+          { key: 'sill', items: sill, away: [0, -0.25, 0], at: [1.2, -0.95, front] },
+          { key: 'sash', items: sash, away: [0.45, 0, 0], at: [0.3, 0.55, z + 0.1] },
+          { key: long ? 'pinLong' : 'pinShort', items: body, away: [0, 0, out], at: [-0.75, -0.42, front + 0.3] },
+          { key: 'selfTap', items: screws, away: [0, 0, out + 0.4], at: [-1.62, -0.45, front + 0.25] }
         ],
-        view: [2.6, 1.2, 4.6],
-        target: [0, -0.1, 0]
+        arrows: [
+          { at: [x, y + 0.01, front + 0.2 + out * 0.3], to: [0, 0, -1] },
+          { at: [-1.34, y, front + 0.2 + out + 0.14], to: [0, 0, -1] }
+        ],
+        view: [3.9, 2.4, 5.4],
+        target: [-0.6, -0.4, 0.8]
       };
     }
+  };
+
+  const red = material(0xd23b2f, 0.45);
+  /** An arrow of the assembly scheme: shaft and head pointing along `to`. */
+  const arrow = ({ at, to }) => {
+    const group = new Group();
+    const head = new Mesh(new ConeGeometry(0.1, 0.2, 20), red);
+    head.position.y = 0.16;
+    group.add(head, rod(0.04, 0.26, red, 0, -0.06, 0));
+    group.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), new Vector3(...to).normalize());
+    group.position.set(...at);
+    return group;
   };
 
   let current = null;
@@ -207,6 +253,7 @@ export function createNodes(host, palette) {
       part.group.position.set(...part.away.map((v) => v * amount));
       part.badge.position.set(...part.at.map((v, i) => v + part.away[i] * amount));
     }
+    current.pointers.forEach((mesh) => { mesh.visible = amount > 0.45; });
   };
   const draw = () => {
     frame = 0;
@@ -254,8 +301,10 @@ export function createNodes(host, palette) {
       part.badge = badge(i + 1);
       root.add(part.group, part.badge);
     });
+    const pointers = (node.arrows ?? []).map(arrow);
+    root.add(...pointers);
     scene.add(root);
-    current = { ...node, root };
+    current = { ...node, root, pointers };
     controls.target.set(...node.target);
     // Narrow screens stand further back so the whole node stays in the picture.
     const back = camera.aspect < 1.2 ? 1.45 : 1.05;

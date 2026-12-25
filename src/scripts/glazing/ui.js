@@ -331,6 +331,7 @@ function init(root) {
     const keys = nodes.show(node, nodeOptions());
     nodes.explode(apart, false);
     $('[data-node-parts]').innerHTML = keys.map((k) => `<li>${T.parts[k]}</li>`).join('');
+    $('[data-node-how]').textContent = T.how[node] ?? '';
   };
   const nodesBox = $('[data-nodes]');
   const closeNodes = () => { nodesBox.hidden = true; document.body.classList.remove('gz-offer-open'); };
@@ -373,7 +374,8 @@ function init(root) {
         if (value === 'none') { slot.remove(); continue; }
         const node = key === 'stopper' ? 'stopper' : 'handle';
         const picked = key === 'lock' ? { handle: 'knob' } : { lock: 'none' };
-        const { image } = viewer.snapshot(node, { ...nodeOptions(), ...picked, [key]: value }, 0, { labels: false, closer: node === 'handle' ? 0.62 : 0.8 });
+        // The fixator is shown half apart, so the way it mounts is visible.
+        const { image } = viewer.snapshot(node, { ...nodeOptions(), ...picked, [key]: value }, node === 'stopper' ? 0.55 : 0, { labels: false, closer: node === 'handle' ? 0.62 : 0.95 });
         slot.innerHTML = `<img alt="${names[value]}" src="${image}">`;
       }
     } catch (error) {
@@ -448,7 +450,7 @@ function init(root) {
         // The small pictures of the fittings have no legend, so no numbers either.
         for (const name of Object.keys(pictures)) pictures[name].plain = viewer.snapshot(name, nodeOptions(), 0, { labels: false, closer: name === 'joint' ? 1.05 : 0.72 }).image;
         joints = Object.entries(pictures).map(([name, { keys, image }]) =>
-          `<figure class="gz-offer-node"><img alt="${T.nodes[name]}" src="${image}"><figcaption><b>${T.nodes[name]}</b><ol>${keys.map((k) => `<li>${T.parts[k]}</li>`).join('')}</ol></figcaption></figure>`).join('');
+          `<figure class="gz-offer-node"><img alt="${T.nodes[name]}" src="${image}"><figcaption><b>${T.nodes[name]}</b><ol>${keys.map((k) => `<li>${T.parts[k]}</li>`).join('')}</ol>${T.how[name] ? `<p>${T.how[name]}</p>` : ''}</figcaption></figure>`).join('');
       } catch (error) {
         console.warn('Joint pictures unavailable', error);
         pictures = {};

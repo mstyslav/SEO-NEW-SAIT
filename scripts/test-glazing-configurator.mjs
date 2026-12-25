@@ -94,11 +94,11 @@ const table = JSON.parse(fs.readFileSync('src/pricing/configs/glazing-hardware.j
 const slide = [{ type: 'sliding', opening: 'center', sashes: 6 }, { type: 'folding', opening: 'left', sashes: 8 }];
 assert.deepEqual(hardware(slide, { handle: 'knob', jamb: 'felt' }, table, 44.3), { items: [], pending: [], uah: 0 }, 'basic set adds nothing');
 assert.deepEqual(hardware(slide, { overlap: '25', lock: 'key' }, table, 44.3).pending.map((p) => [p.option, p.count]), [['lock', 2], ['overlap', 5]]);
-// Owner prices 2026-12-25: fixator (short or long) $25 per sash, second profile $30 per joint.
+// Owner prices 2026-12-25: fixator (short or long) $25, one at each side of the opening; second profile $30 per joint.
 for (const stopper of ['short', 'long']) {
   const own = hardware(slide, { stopper, seal: 'two' }, table, 44.3);
-  assert.deepEqual(own.items.map((i) => [i.option, i.count, i.uah]), [['stopper', 6, 6645], ['seal', 5, 6645]]);
-  assert.equal(own.uah, 13290);
+  assert.deepEqual(own.items.map((i) => [i.option, i.count, i.uah]), [['stopper', 2, 2215], ['seal', 5, 6645]]);
+  assert.equal(own.uah, 8860);
 }
 const priced = { stopper: { per: 'sash', usd: { none: 0, long: 10 } }, lock: { per: 'leading', usd: { none: 0, key: 25 } } };
 assert.equal(hardware(slide, { stopper: 'long', lock: 'key' }, priced, 44.3).uah, Math.round(6 * 10 * 44.3) + Math.round(2 * 25 * 44.3));

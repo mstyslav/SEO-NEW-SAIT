@@ -185,7 +185,7 @@ export function hardware(walls, state, table, usdRateUah) {
     if (!sliding.length || !(value in usd) || usd[value] === 0) continue;
     const count = sliding.reduce((n, w) => {
       const leading = w.opening === 'center' ? 2 : 1;
-      return n + { wall: 1, leading, sash: w.sashes, joint: w.sashes - 1 }[per];
+      return n + { wall: 1, side: 2, leading, sash: w.sashes, joint: w.sashes - 1 }[per];
     }, 0);
     if (usd[value] === null) pending.push({ option, value, count });
     else items.push({ option, value, count, uah: Math.round(count * usd[value] * usdRateUah) });

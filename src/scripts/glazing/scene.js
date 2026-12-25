@@ -789,6 +789,16 @@ export async function createScene(host, { onSashTap } = {}) {
     for (const x of [-W / 2 - jamb / 2, W / 2 + jamb / 2]) group.add(box(jamb, H, depth, alu, x, H / 2, 0));
     if (wall.type === 'sliding') {
       for (let t = 0; t < wall.tracks; t++) group.add(box(W, 0.006, 0.009, alu, 0, 0.022, (t - (wall.tracks - 1) / 2) * 0.032));
+      // Fixators: at the bottom of both side profiles, on the room side (z < 0).
+      if (cfg.stopper && cfg.stopper !== 'none') {
+        for (const x of [-W / 2 - jamb / 2, W / 2 + jamb / 2]) {
+          group.add(box(0.06, 0.036, 0.026, steel, x, 0.085, -depth / 2 - 0.013));
+          const knob = new Mesh(new CylinderGeometry(0.014, 0.014, 0.022, 20), steel);
+          knob.rotation.x = Math.PI / 2;
+          knob.position.set(x, 0.085, -depth / 2 - 0.036);
+          group.add(knob);
+        }
+      }
     }
 
     const sashHeight = H - 0.11;
@@ -817,11 +827,6 @@ export async function createScene(host, { onSashTap } = {}) {
       // ATRIUM and MOMENTUM hang from deeper profiles than the other systems.
       const rail = wall.system === 'atrium' || wall.system === 'momentum' ? 0.103 : undefined;
       const g = panel(wall.type === 'sliding' ? sw + overlap : sw, sashHeight, rail);
-      // Fixator: a pin at the foot of the sash, seen from inside.
-      if (wall.type === 'sliding' && cfg.stopper && cfg.stopper !== 'none') {
-        const length = cfg.stopper === 'long' ? 0.42 : 0.14;
-        g.add(box(0.014, length, 0.014, steel, -sw / 2 + 0.07, -sashHeight / 2 + length / 2, -0.024));
-      }
       // Sliding: an aluminium profile with a felt seal on every edge that meets another sash,
       // in the chosen profile colour; the edges next to the jambs stay bare.
       if (wall.type === 'sliding') {
