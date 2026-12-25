@@ -156,8 +156,8 @@ function init(root) {
     $('[data-layouts]').innerHTML = w.layouts
       ? ['side', 'center'].filter((key) => w.layouts[key].length).map((key) => `<span class="gz-small">${T.layoutGroups[key]}</span><div class="gz-seg">${w.layouts[key].map((n) => {
         const pressed = n === w.sashes && (key === 'center') === (w.opening === 'center');
-        return `<button type="button" data-layout="${key}" data-sash="${n}" aria-pressed="${pressed}"><b>${key === 'center' ? `${n / 2}+${n / 2}` : n}</b> · ${Math.round(w.width / n)} ${T.sill}</button>`;
-      }).join('')}</div>`).join('')
+        return `<button type="button" data-layout="${key}" data-sash="${n}" aria-pressed="${pressed}"><b>${T.layoutNames[n]}</b> ${T.leafBy} ${Math.round(w.width / n)} ${T.sill}</button>`;
+      }).join('')}</div>`).join('') + `<span class="gz-small">${T.layoutHint.replace('{min}', 600).replace('{max}', Math.min(1200, getSystem(w.system).maxSash))}</span>`
       : '';
     const notes = [...new Set(result.walls.flatMap((x) => x.notes))];
     $('[data-notes]').hidden = !notes.length;
@@ -354,7 +354,8 @@ function init(root) {
 
   const hwPrice = (key, value) => {
     const usd = rates.hardware[key]?.usd[value];
-    return usd === 0 ? T.hwIncluded : usd == null ? T.hwAsk : `+ ${money(Math.round(usd * rates.usdRateUah))} / шт`;
+    const price = usd === 0 ? T.hwIncluded : usd == null ? T.hwAsk : `+ ${money(Math.round(usd * rates.usdRateUah))} / шт`;
+    return rates.hardware[key]?.per === 'side' && usd !== 0 ? `${price} · ${T.perOpening}` : price;
   };
   const infoBox = $('[data-infobox]');
   const closeInfo = () => { infoBox.hidden = true; document.body.classList.remove('gz-offer-open'); };
@@ -372,11 +373,13 @@ function init(root) {
         const slot = list.querySelector(`[data-pic="${value}"]`);
         if (!slot || list.dataset.key !== key) return;
         if (value === 'none') { slot.remove(); continue; }
-        const node = key === 'stopper' ? 'stopper' : 'handle';
         const picked = key === 'lock' ? { handle: 'knob' } : { lock: 'none' };
-        // The fixator is shown half apart, so the way it mounts is visible.
-        const { image } = viewer.snapshot(node, { ...nodeOptions(), ...picked, [key]: value }, node === 'stopper' ? 0.55 : 0, { labels: false, closer: node === 'handle' ? 0.62 : 0.95 });
-        slot.innerHTML = `<img alt="${names[value]}" src="${image}">`;
+        const options = { ...nodeOptions(), ...picked, [key]: value };
+        const picture = (node, spread, closer) => `<img alt="${names[value]}" src="${viewer.snapshot(node, options, spread, { labels: false, closer }).image}">`;
+        // The fixator: the part itself, then half apart on the profile, so the mounting is visible.
+        slot.innerHTML = key === 'stopper'
+          ? `<figure>${picture('fixator', 0, 0.8)}<figcaption>${T.product}</figcaption></figure><figure>${picture('stopper', 0.55, 0.95)}<figcaption>${T.mounted}</figcaption></figure>`
+          : picture('handle', 0, value.startsWith('bar') ? 0.85 : 0.6);
       }
     } catch (error) {
       console.warn('Hardware pictures unavailable', error);
@@ -447,8 +450,6 @@ function init(root) {
       try {
         const viewer = await nodeViewer();
         for (const name of nodeList()) pictures[name] = viewer.snapshot(name, nodeOptions());
-        // The small pictures of the fittings have no legend, so no numbers either.
-        for (const name of Object.keys(pictures)) pictures[name].plain = viewer.snapshot(name, nodeOptions(), 0, { labels: false, closer: name === 'joint' ? 1.05 : 0.72 }).image;
         joints = Object.entries(pictures).map(([name, { keys, image }]) =>
           `<figure class="gz-offer-node"><img alt="${T.nodes[name]}" src="${image}"><figcaption><b>${T.nodes[name]}</b><ol>${keys.map((k) => `<li>${T.parts[k]}</li>`).join('')}</ol>${T.how[name] ? `<p>${T.how[name]}</p>` : ''}</figcaption></figure>`).join('');
       } catch (error) {
@@ -456,16 +457,18 @@ function init(root) {
         pictures = {};
       }
     }
-    const fitting = (title, value, name) => (pictures[name] ? `<figure><figcaption><b>${title}</b> ${value}</figcaption><img alt="${title}" src="${pictures[name].plain}"></figure>` : '');
-    const fittings = [
-      fitting(O.system, walls.filter((w) => w.type === 'sliding').map(systemName).join(', '), 'track'),
-      fitting(T.handle, T.handles[state.handle], 'handle'),
-      state.stopper === 'none' ? fitting(O.fixing, '', 'corner') : fitting(T.hw.stopper, T.hwValues.stopper[state.stopper], 'stopper'),
-      fitting(O.seals, T.hwValues.seal[state.seal], 'joint')
-    ].join('');
-    const renders = scene
-      ? `<div class="gz-offer-images"><img alt="${T.persp}" src="${scene.snapshot('angle')}"><img alt="${T.front}" src="${scene.snapshot('outside')}"></div>`
-      : '';
+    // Cards of the chosen hardware: how each part itself looks.
+    let products = '';
+    if (sliding && pictures.handle) {
+      const viewer = await nodeViewer();
+      const card = (title, value, name, closer) => `<figure><img alt="${title}" src="${viewer.snapshot(name, nodeOptions(), 0, { labels: false, closer }).image}"><figcaption><b>${title}:</b> ${value}</figcaption></figure>`;
+      products = [
+        state.handle === 'none' ? '' : card(T.handle, T.handles[state.handle], 'handle', state.handle.startsWith('bar') ? 0.85 : 0.6),
+        state.stopper === 'none' ? '' : card(T.hw.stopper, `${T.hwValues.stopper[state.stopper]}, ${T.perOpening}`, 'fixator', 0.8),
+        card(T.hw.seal, T.hwValues.seal[state.seal], 'joint', 1.05)
+      ].join('');
+    }
+    const render = scene ? `<img class="gz-offer-render" alt="${T.persp}" src="${scene.snapshot('angle')}">` : '';
     const list = (items) => `<ul>${items.map((t) => `<li>${t}</li>`).join('')}</ul>`;
     const signature = (who) => `<p class="gz-offer-line"><span>${who}</span><i>${O.date}</i><i>${O.name}</i><i>${O.signature}</i></p>`;
     const page = (body) => `<section class="gz-offer-page"><img class="gz-offer-bg" src="/images/offer-letterhead.jpg" alt=""><div class="gz-offer-body"><div class="gz-offer-fit">${body}</div></div></section>`;
@@ -480,18 +483,18 @@ function init(root) {
         <div class="gz-offer-client"><span>${T.client}:</span><span>${T.object}:</span></div>
         <table class="gz-offer-kp">${rows.join('')}<tr class="gz-offer-total"><th>${O.total}<small>${state.installation ? T.withExtra : T.excluded}</small></th><td>${total}</td></tr></table>
         <p class="gz-offer-valid">${O.valid}</p>
-        <div class="gz-offer-two${fittings ? '' : ' is-one'}">
-          <div><h2>${O.scheme}</h2>${drawings()}</div>
-          ${fittings ? `<div><h2>${O.fittings}</h2><div class="gz-offer-fittings">${fittings}</div></div>` : ''}
-        </div>
+      `)}
+      ${page(`
+        <h2>${O.scheme}</h2><div class="gz-offer-scheme">${drawings()}</div>
+        ${render}
         <p class="gz-offer-remarks">${O.remarks}:</p>
         <p class="gz-offer-agreed">${O.agreed}</p>
         ${signature(O.approve)}
       `)}
-      ${page(`
-        ${renders}
-        ${joints ? `<h2>${T.nodesTitle}</h2><div class="gz-offer-nodes">${joints}</div><p class="gz-offer-small">${T.nodesNote}</p>` : ''}
-      `)}
+      ${joints ? page(`
+        <h2>${O.fittings}</h2><div class="gz-offer-products">${products}</div>
+        <h2>${T.nodesTitle}</h2><div class="gz-offer-nodes">${joints}</div><p class="gz-offer-small">${T.nodesNote}</p>
+      `) : ''}
       ${page(`
         <h3>${O.noteTitle}</h3>${list(O.notes)}
         <h3>${O.paymentTitle}</h3>${list(O.payment)}

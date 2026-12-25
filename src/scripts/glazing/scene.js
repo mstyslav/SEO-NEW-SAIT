@@ -769,11 +769,18 @@ export async function createScene(host, { onSashTap } = {}) {
           const ring = new Mesh(new TorusGeometry(0.028 * size, 0.008 * size, 12, 32), grip);
           ring.position.set(x, 0, z);
           parent.add(ring);
-        } else if (cfg.handle === 'bar') {
-          const bar = new Mesh(new CylinderGeometry(0.011, 0.011, 0.45, 20), grip);
+        } else if (cfg.handle === 'knobSolid' || cfg.handle === 'disc') {
+          const radius = cfg.handle === 'disc' ? 0.045 : 0.034;
+          const button = new Mesh(new CylinderGeometry(radius, radius, 0.022, 32), cfg.handle === 'disc' ? steel : grip);
+          button.rotation.x = Math.PI / 2;
+          button.position.set(x, 0, z);
+          parent.add(button);
+        } else if (cfg.handle === 'bar' || cfg.handle === 'bar600') {
+          const length = cfg.handle === 'bar600' ? 0.6 : 0.45;
+          const bar = new Mesh(new CylinderGeometry(0.011, 0.011, length, 20), grip);
           bar.position.set(x, 0, z * 1.7);
           parent.add(bar);
-          for (const y of [-0.17, 0.17]) parent.add(box(0.012, 0.012, Math.abs(z) * 1.7, grip, x, y, z * 0.85));
+          for (const y of [-0.38, 0.38]) parent.add(box(0.012, 0.012, Math.abs(z) * 1.7, grip, x, y * length, z * 0.85));
         }
       }
     };

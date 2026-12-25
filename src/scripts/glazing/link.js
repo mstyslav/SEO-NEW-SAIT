@@ -17,7 +17,7 @@ const OPENING = { left: '', center: 'c', right: 'r' };
 const EXTRAS = {
   glass: ['g', ['clear', 'graphite', 'bronze', 'satin']],
   color: ['c', ['7016', '9005', '9016', 'anodized']],
-  handle: ['k', ['knob', 'bar', 'none', 'knob45']],
+  handle: ['k', ['knob', 'bar', 'none', 'knob45', 'knobSolid', 'disc', 'bar600']],
   lock: ['x', ['none', 'latch', 'key']],
   stopper: ['y', ['none', 'short', 'long']],
   overlap: ['o', ['13', '25']],
@@ -52,7 +52,7 @@ export function encodeShort(state) {
     put(OPENING_LIST.indexOf(w.opening), 2);
   }
   put(extras.some(Boolean) ? 1 : 0, 1);
-  if (extras.some(Boolean)) extras.forEach((index) => put(index, 2));
+  if (extras.some(Boolean)) extras.forEach((index) => put(index, 3));
   let code = '';
   for (; n > 0n; n /= 62n) code = ABC[Number(n % 62n)] + code;
   return code;
@@ -87,7 +87,7 @@ export function decodeShort(code) {
   }
   if (take(1)) {
     for (const [field, [, values]] of Object.entries(EXTRAS)) {
-      const value = values[take(2)];
+      const value = values[take(3)];
       if (!value) return null;
       state[field] = value;
     }

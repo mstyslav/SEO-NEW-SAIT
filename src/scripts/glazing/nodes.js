@@ -151,12 +151,21 @@ export function createNodes(host, palette) {
     },
     handle(o) {
       const pane = [box(2, 2.4, 0.1, glass, 0, 0, 0)];
-      const radius = o.handle === 'knob45' ? 0.45 : 0.32;
+      const isBar = o.handle === 'bar' || o.handle === 'bar600';
       const face = (side) => {
         if (o.handle === 'none') return [];
-        if (o.handle === 'bar') {
-          return [rod(0.07, 1.7, alu, 0, 0, side * 0.34), ...[-0.62, 0.62].map((y) => rod(0.05, 0.28, alu, 0, y, side * 0.19, 'z'))];
+        if (isBar) {
+          const length = o.handle === 'bar600' ? 2.2 : 1.55;
+          return [rod(0.075, length, alu, 0, 0, side * 0.34), ...[-0.36, 0.36].map((y) => rod(0.05, 0.28, alu, 0, y * length, side * 0.19, 'z'))];
         }
+        // Flat buttons: aluminium in the profile colour, or a larger stainless disc.
+        if (o.handle === 'knobSolid') return [rod(0.32, 0.12, alu, 0, 0, side * 0.12, 'z'), rod(0.25, 0.06, alu, 0, 0, side * 0.2, 'z')];
+        if (o.handle === 'disc') {
+          const rim = new Mesh(new TorusGeometry(0.4, 0.03, 12, 48), steel);
+          rim.position.z = side * 0.17;
+          return [rod(0.45, 0.12, steel, 0, 0, side * 0.11, 'z'), rim];
+        }
+        const radius = o.handle === 'knob45' ? 0.45 : 0.32;
         const ring = new Mesh(new TorusGeometry(radius * 0.72, radius * 0.24, 20, 48), alu);
         ring.position.z = side * 0.17;
         return [ring, rod(radius * 0.6, 0.07, alu, 0, 0, side * 0.1, 'z')];
@@ -166,17 +175,29 @@ export function createNodes(host, palette) {
         parts.push(
           { key: 'front', items: face(1), away: [0, 0, 1], at: [-0.55, 0.45, 0.2] },
           { key: 'back', items: face(-1), away: [0, 0, -1], at: [0.55, -0.45, -0.2] },
-          { key: 'washers', items: [...[-0.075, 0.075].map((z) => rod(0.13, 0.03, nylon, 0, 0, z, 'z')), rod(0.035, 0.34, steel, 0, 0, 0, 'z')], away: [0.75, 0, 0], at: [0.05, -0.2, 0.1] }
+          // A bar handle goes through the glass at its two posts, a button at its centre.
+          { key: 'washers', items: (isBar ? [-0.36, 0.36].map((y) => y * (o.handle === 'bar600' ? 2.2 : 1.55)) : [0]).flatMap((y) => [...[-0.075, 0.075].map((z) => rod(isBar ? 0.09 : 0.13, 0.03, nylon, 0, y, z, 'z')), rod(0.035, 0.34, steel, 0, y, 0, 'z')]), away: [0.75, 0, 0], at: [0.05, -0.2, 0.1] }
         );
       }
       if (o.lock !== 'none') {
-        const y = o.handle === 'bar' ? -1.05 : -0.75;
+        const y = o.handle === 'bar' ? -1.05 : o.handle === 'bar600' ? -1.3 : -0.75;
         const body = [rod(0.19, 0.3, steel, 0, y, 0.14, 'z'), box(0.34, 0.13, 0.08, alu, 0.22, y, -0.1)];
         if (o.lock === 'key') body.push(rod(0.055, 0.34, steel, 0, y, 0.48, 'z'), box(0.22, 0.14, 0.03, steel, 0, y, 0.7));
         parts.push({ key: o.lock === 'key' ? 'lockKey' : 'lockLatch', items: body, away: [0, -0.45, 0.55], at: [-0.4, y, 0.3] });
       }
       const arrows = o.handle === 'none' ? [] : [{ at: [0, 0.02, 0.62], to: [0, 0, -1] }, { at: [0, 0.02, -0.62], to: [0, 0, 1] }];
       return { parts, arrows, view: [3.3, 1.1, 4.2], target: [0, -0.15, 0] };
+    },
+    fixator(o) {
+      const reach = o.stopper === 'long' ? 1.5 : 0.7;
+      const body = [box(0.92, 0.54, 0.34, steel, 0, 0, 0), rod(0.2, 0.32, steel, 0.24, 0, 0.32, 'z'), rod(0.155, 0.04, rubber, 0.24, 0, 0.5, 'z'), rod(0.09, reach, steel, 0.24, 0, -0.17 - reach / 2, 'z')];
+      for (const y of [-0.13, 0.13]) {
+        const hole = new Mesh(new TorusGeometry(0.06, 0.018, 10, 24), rubber);
+        hole.position.set(-0.28, y, 0.175);
+        body.push(hole);
+      }
+      const screws = [-0.13, 0.13].flatMap((y) => [rod(0.035, 0.6, rubber, -0.28, y, 0.75, 'z'), rod(0.08, 0.06, rubber, -0.28, y, 1.07, 'z')]);
+      return { parts: [{ key: 'body', items: body, away: [0, 0, 0], at: [0, 0.5, 0] }, { key: 'selfTap', items: screws, away: [0, 0, 0.3], at: [-0.6, 0.3, 1] }], view: [3.2, 1.6, 2.6], target: [0, 0, o.stopper === 'long' ? -0.45 : 0] };
     },
     // Fixator (PanoramGlass assembly scheme, step 19): a body screwed to the side profile at the
     // bottom, room side; its pin passes through the profile into the end of the sash's bottom rail.

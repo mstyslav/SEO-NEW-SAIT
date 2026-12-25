@@ -55,16 +55,23 @@ export const LIMITS = { minWidth: 1000, maxWidth: 10000, minHeight: 1000 };
 /** Narrowest sash the configurator offers, mm. */
 const MIN_SASH = 400;
 /**
- * Sliding systems (owner rule 2026-12-25): a sash is 600–1200 mm wide (less where the system's
- * own limit is lower) and the visitor picks the count: 2–5 to one side, or an even 4–10 opening
- * from the centre. Five tracks at most.
+ * Sliding systems (owner rule 2026-12-25): 3 or 5 sashes to one side, 3+3 or 5+5 from the
+ * centre, each 600–1200 mm wide (less where the system's own limit is lower). Only the layouts
+ * that fit the width are offered.
  */
-const SLIDING_SASHES = { side: [2, 3, 4, 5], center: [4, 6, 8, 10] };
+const SLIDING_SASHES = { side: [3, 5], center: [6, 10] };
 const SLIDING_MIN_LEAF = 600;
 const SLIDING_MAX_LEAF = 1200;
 const MAX_SASHES = 16;
 
 export const getSystem = (id) => SYSTEMS.find((s) => s.id === id) ?? SYSTEMS.find((s) => s.id === 'sliding-next');
+
+/** The width itself, or the nearest one for which some sliding layout exists. */
+function slidingWidth(width, leaf) {
+  const spans = [...SLIDING_SASHES.side, ...SLIDING_SASHES.center].map((n) => [n * SLIDING_MIN_LEAF, Math.min(LIMITS.maxWidth, n * leaf)]);
+  const near = spans.map(([lo, hi]) => Math.min(hi, Math.max(lo, width)));
+  return near.reduce((best, w) => (Math.abs(w - width) < Math.abs(best - width) ? w : best));
+}
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const toInt = (v, fallback) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Math.round(Number(v)) : fallback);
@@ -76,11 +83,10 @@ export function normalize(input) {
   const rawW = toInt(input.width, 5000);
   const rawH = toInt(input.height, 2500);
   const leaf = system.type === 'sliding' ? Math.min(system.maxSash, SLIDING_MAX_LEAF) : system.maxSash;
-  const widest = system.type === 'sliding' ? Math.min(LIMITS.maxWidth, leaf * SLIDING_SASHES.center.at(-1)) : LIMITS.maxWidth;
   const rules = system.layout;
   const width = rules
     ? clamp(rawW, rules.minWidth, Math.min(LIMITS.maxWidth, leaf * Math.max(rules.side, rules.center)))
-    : clamp(rawW, system.type === 'sliding' ? 2 * SLIDING_MIN_LEAF : LIMITS.minWidth, widest);
+    : system.type === 'sliding' ? slidingWidth(rawW, leaf) : clamp(rawW, LIMITS.minWidth, LIMITS.maxWidth);
   const height = clamp(rawH, LIMITS.minHeight, system.maxHeight);
   if (width !== rawW) notes.push('width');
   if (height !== rawH) notes.push('height');
@@ -113,9 +119,7 @@ export function normalize(input) {
     }
     layouts = { side, center };
     options = opening === 'center' ? center : side;
-    // Without a choice: three or five tracks, the usual builds.
-    const usual = options.find((n) => (opening === 'center' ? [6, 10] : [3, 5]).includes(n)) ?? options[0];
-    const wanted = toInt(input.sashes, usual);
+    const wanted = toInt(input.sashes, options[0]);
     sashes = options.find((n) => n >= wanted) ?? options.at(-1);
     [minSashes, maxSashes] = [options[0], options.at(-1)];
   } else if (rules) {
