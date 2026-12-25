@@ -77,3 +77,9 @@ Open owner actions:
 1. Ask the agency (udigital) for: (a) the list of missed queries with frequency (CSV), (b) screenshots/links behind "links not configured" on /ru/contacts/, (c) the list of bad-anchor links.
 2. Export the Ahrefs backlink anchors (last 12 months) for the toxic-anchor review; any disavow only on your explicit decision.
 3. After deploy: submit /sitemap/ and /ru/sitemap/ in Google Search Console (we do not touch GSC ourselves).
+
+## Frameless glazing configurator (R-085)
+1. Review the configurator on a real phone and approve merge + deploy.
+2. Confirm tariffs for systems shown as "price on request": SLIDING MAX SLIM, TIARA TWIN, GILIOTINA MONO / TWIN.
+3. Decide surcharges (if any) for tinted / satin glass, profile colour and handles - they do not change the price now.
+4. Confirm the glass colours, profile colours and handle types offered are really available for every system.

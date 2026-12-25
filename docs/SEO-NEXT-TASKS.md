@@ -63,3 +63,8 @@ Done and merged: HTML sitemap UA/RU, longer titles for mirror frame/panel. The i
 3. /ru/contacts/ "links not configured" (P3). Not reproducible (295 links, 0 empty, checked 2026-11-12). Needs: the agency's screenshot or exact link location. Close the item if none is provided.
 4. H1 of guillotine glazing (P3). Current H1 is acceptable. Revisit only with GSC data for the query "гільйотинне скління".
 5. After deploy (P1): submit /sitemap/ and /ru/sitemap/ in Search Console (owner action); ~4 weeks later compare CTR of /dzerkala/dzerkala-v-rami/ and /dzerkala/dzerkalne-panno/ (UA+RU) in GSC.
+
+## R-085 follow-ups (after the configurator is approved)
+- SEO step: title/description/on-page text of /bezramne-configurator/ UA/RU, links from the frameless hub and child pages with the system preselected (?s=<id>).
+- Critical CSS: the two configurator pages load full CSS; re-run scripts/audit/extract-critical.mjs.
+- Same engine for glass partitions (next direction).
