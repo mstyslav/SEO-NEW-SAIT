@@ -22,6 +22,8 @@ export function drawingSvg(cfg, emptyText = '') {
   for (let i = 0; i < n; i++) {
     const x = i * sw;
     out.push(`<rect x="${x}" y="0" width="${sw}" height="${H}" fill="#e3f2f0" stroke="#17201c" stroke-width="${u * 0.22}"/>`);
+    // vertical profile between two sliding sashes
+    if (type === 'sliding' && i) out.push(`<rect x="${x - u * 0.55}" y="0" width="${u * 1.1}" height="${H}" fill="#3a4440"/>`);
     if (type === 'fixed') {
       text(x + sw / 2, H / 2, i + 1, 2.6, 'font-weight="700"');
     } else if (type === 'guillotine') {

@@ -635,6 +635,13 @@ export async function createScene(host, { onSashTap } = {}) {
       const order = fromRight ? n - 1 - i : i;
       const x = -W / 2 + sw * (i + 0.5);
       const g = panel(wall.type === 'sliding' ? sw + 0.013 : sw, sashHeight);
+      // Sliding: an aluminium profile with a felt seal on every edge that meets another sash,
+      // in the chosen profile colour; the edges next to the jambs stay bare.
+      if (wall.type === 'sliding') {
+        for (const [meets, dir] of [[i > 0, -1], [i < n - 1, 1]]) {
+          if (meets) g.add(box(0.032, sashHeight - 0.116, 0.024, alu, dir * ((sw + 0.013) / 2 - 0.016), 0, 0));
+        }
+      }
       // Sliding: each sash of a parking side has its own track; other types share one plane.
       const z = wall.type === 'sliding' ? (order - (wall.tracks - 1) / 2) * 0.032 : 0;
       g.position.set(x, sashY, z);
