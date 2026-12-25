@@ -109,7 +109,7 @@ assert.equal(project(full, { ...rates, hardware: priced }).goodsUah, 124040 + Ma
 const finishTable = JSON.parse(fs.readFileSync('src/pricing/configs/glazing-finishes.json', 'utf8'));
 const dressed = (glass, color) => project({ ...full, lock: 'none', glass, color }, { ...rates, finishes: finishTable });
 assert.equal(dressed('clear', '7016').goodsUah, 124040, 'standard set adds nothing');
-assert.equal(dressed('bronze', '9005').goodsUah, 124040 + Math.round(12.5 * 60 * 44.3) + Math.round(12.5 * 25 * 44.3));
+assert.equal(dressed('bronze', '9005').goodsUah, 124040 + Math.round(12.5 * 60 * 44.3) + Math.round(12.5 * 30 * 44.3));
 assert.equal(dressed('satin', 'anodized').goodsUah, 124040 + Math.round(12.5 * 25 * 44.3));
 
 // Links sent when the fixator was chosen as short or long open with the set.
