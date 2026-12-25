@@ -8,7 +8,7 @@
 import {
   ACESFilmicToneMapping, AdditiveBlending, Box3, BoxGeometry, BufferGeometry, Camera, CanvasTexture, Color,
   CylinderGeometry, DirectionalLight, EquirectangularReflectionMapping, Group, HemisphereLight, Line,
-  LineBasicMaterial, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial,
+  LineBasicMaterial, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, OrthographicCamera,
   PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, PointLight, Raycaster,
   RepeatWrapping, Scene, ShadowMaterial, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, TextureLoader,
   TorusGeometry, Vector2, Vector3, WebGLRenderer
@@ -296,7 +296,7 @@ export async function createScene(host, { onSashTap } = {}) {
   const photoOf = () => (view === 'angle' && state && mood !== 'studio' ? PHOTOS[state.env] : null);
 
   /** The window of the picture as a texture; what falls outside it is a soft blur of its edges. */
-  const backdrop = (file, [x, y, w, h]) => {
+  const backdrop = (file, [x, y, w, h], cutout = false) => {
     const image = images[file];
     if (!image) {
       images[file] = null;
@@ -313,10 +313,13 @@ export async function createScene(host, { onSashTap } = {}) {
       const tiny = document.createElement('canvas');
       tiny.width = 40;
       tiny.height = 24;
-      tiny.getContext('2d').drawImage(image, 0, 0, 40, 24);
-      g.drawImage(tiny, 0, 0, canvas.width, canvas.height);
-      g.fillStyle = 'rgba(14,11,9,.45)';
-      g.fillRect(0, 0, canvas.width, canvas.height);
+      // A cut-out stays transparent around the picture.
+      if (!cutout) {
+        tiny.getContext('2d').drawImage(image, 0, 0, 40, 24);
+        g.drawImage(tiny, 0, 0, canvas.width, canvas.height);
+        g.fillStyle = 'rgba(14,11,9,.45)';
+        g.fillRect(0, 0, canvas.width, canvas.height);
+      }
       g.drawImage(image, -x, -y);
       const texture = new CanvasTexture(canvas);
       texture.colorSpace = SRGBColorSpace;
@@ -325,14 +328,20 @@ export async function createScene(host, { onSashTap } = {}) {
     return backdrops[file].texture;
   };
 
+  // The cut-out is laid over the walls with the same framing as the picture.
+  const overMaterial = new MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false });
+  const overScene = new Scene();
+  overScene.add(new Mesh(new PlaneGeometry(2, 2), overMaterial));
+  const overCamera = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
+
   /** Draws the frame: the 3D surroundings, or the walls set into the picture. */
   const draw = (dx = 0, dy = 0) => {
     const photo = photoOf();
     const { width, height } = renderer.domElement;
-    const corner = photo?.corner && construction.children.some((g) => g.userData.wall === 'right');
     const walls = photo ? construction.children.map((g) => g.userData.wall).filter((id) => photo[id]) : [];
     const window_ = photo && photoWindow(photo, width / height, walls);
-    const texture = photo && backdrop(corner ? photo.corner : photo.file, window_);
+    const texture = photo && backdrop(photo.file, window_);
+    const over = texture && photo.over ? backdrop(photo.over, window_, true) : null;
     const shown = !texture;
     environment.visible = dimensions.visible = shown;
     sky.visible = lawnShadow.visible = shown && mood !== 'studio';
@@ -369,6 +378,10 @@ export async function createScene(host, { onSashTap } = {}) {
       renderer.clearDepth();
       renderer.render(scene, photoCamera);
       scene.background = null;
+    }
+    if (over) {
+      overMaterial.map = over;
+      renderer.render(overScene, overCamera);
     }
     for (const g of construction.children) g.visible = true;
     [renderer.toneMappingExposure, scene.environmentIntensity] = light;

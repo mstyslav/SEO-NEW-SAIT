@@ -8,15 +8,16 @@ import { Matrix4 } from 'three';
 export const PHOTOS = {
   terrace: {
     file: 'scene-terrace.webp',
-    corner: 'scene-terrace-corner.webp',
     size: [1671, 941],
-    front: { quad: [[352, 283], [1116, 182], [1116, 714], [352, 645]], depth: [1918, 522] },
-    right: { quad: [[1161, 196], [1508, 345], [1508, 620], [1161, 702]], depth: [-1241, 497] }
+    front: { quad: [[255, 264], [1122, 166], [1122, 783], [255, 702]], depth: [1840, 539] },
+    right: { quad: [[1177, 170], [1509, 355], [1509, 662], [1177, 785]], depth: [-1867, 504] }
   },
   interior: {
     file: 'scene-interior.webp',
+    // What stands in the room before the glazing, drawn over it.
+    over: 'scene-interior-front.webp',
     size: [1671, 941],
-    front: { quad: [[361, 136], [1495, 57], [1495, 736], [361, 705]], depth: [900, 430] }
+    front: { quad: [[350, 118], [1505, 40], [1505, 742], [350, 708]], depth: [900, 430] }
   }
 };
 
