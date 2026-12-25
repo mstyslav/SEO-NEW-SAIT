@@ -12,4 +12,13 @@ if (!dynamic.includes("root.addEventListener('click'")) {
   process.exit(1);
 }
 
+// A text object put where a label is expected renders as "[object Object]" (2026-12-25: the main
+// button of the glazing configurator, because two texts shared one key).
+for (const page of ['dist/bezramne-configurator/index.html', 'dist/ru/bezramne-configurator/index.html']) {
+  if (fs.existsSync(page) && fs.readFileSync(page, 'utf8').includes('[object Object]')) {
+    console.error(`${page}: "[object Object]" in the page text.`);
+    process.exit(1);
+  }
+}
+
 console.log('OK: configurator interaction regression checks passed.');

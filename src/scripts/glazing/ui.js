@@ -412,7 +412,7 @@ function init(root) {
   const openOffer = async () => {
     closeOffer();
     $('[data-viewport]').classList.remove('gz-full');
-    const O = T.offer;
+    const O = T.kp;
     const sheet = document.createElement('div');
     sheet.id = 'gz-print';
     sheet.setAttribute('role', 'dialog');
