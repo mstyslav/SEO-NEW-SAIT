@@ -21,6 +21,47 @@ export const PHOTOS = {
   }
 };
 
+/** Upright terrace pictures, one for each footprint of the glazing (owner 2026-12-25). Walls that
+ * stand behind the furniture (left and back of the free-standing box) are not drawn. */
+const TERRACE = {
+  box: {
+    file: 'scene-terrace-box.webp',
+    size: [941, 1671],
+    front: { quad: [[75, 760], [601, 648], [601, 1163], [75, 1068]], depth: [1160, 913] },
+    right: { quad: [[662, 648], [878, 763], [878, 1053], [662, 1160]], depth: [-708, 927] }
+  },
+  left: {
+    file: 'scene-terrace-left.webp',
+    size: [941, 1672],
+    front: { quad: [[264, 515], [929, 608], [929, 1060], [264, 1203]], depth: [-71, 903] },
+    left: { quad: [[44, 734], [199, 507], [199, 1204], [44, 1031]], depth: [2203, 786] }
+  },
+  right: {
+    file: 'scene-terrace-right.webp',
+    size: [941, 1672],
+    front: { quad: [[71, 716], [631, 657], [631, 1075], [71, 1012]], depth: [1127, 880] },
+    right: { quad: [[672, 658], [893, 766], [893, 979], [672, 1072]], depth: [-1288, 859] }
+  },
+  straight: {
+    file: 'scene-terrace-straight.webp',
+    size: [941, 1672],
+    front: { quad: [[80, 617], [872, 617], [872, 1081], [80, 1081]], depth: [476, 900] }
+  },
+  u: {
+    file: 'scene-terrace-straight.webp',
+    size: [941, 1672],
+    front: { quad: [[80, 617], [872, 617], [872, 1081], [80, 1081]], depth: [452, 966] },
+    left: { quad: [[205, 729], [80, 617], [80, 1081], [205, 1044]], depth: [2400, 849] },
+    right: { quad: [[872, 617], [737, 729], [737, 1044], [872, 1081]], depth: [-1500, 849] }
+  }
+};
+
+/** The picture of a project. The wide terrace picture stays for a straight wall on a wide screen. */
+export function photoFor(env, shape, aspect) {
+  if (env !== 'terrace') return PHOTOS[env];
+  return shape === 'straight' && aspect >= 1 ? PHOTOS.terrace : TERRACE[shape] ?? PHOTOS.terrace;
+}
+
 /** The part of the picture shown at this aspect ratio: as much as fits, always with the walls in it. */
 export function photoWindow(photo, aspect, walls) {
   const [iw, ih] = photo.size;

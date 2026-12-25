@@ -22,7 +22,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { GroundedSkybox } from 'three/examples/jsm/objects/GroundedSkybox.js';
 
-import { PHOTOS, photoMatrix, photoWindow } from './photo.js';
+import { photoFor, photoMatrix, photoWindow } from './photo.js';
 
 const ASSETS = '/assets/configurator/';
 const MODELS = ['potted_plant_01', 'potted_plant_02', 'potted_plant_04', 'coffee_table_round_01', 'fern_02', 'grass_medium_02', 'shrub_01'];
@@ -293,7 +293,8 @@ export async function createScene(host, { onSashTap } = {}) {
   const photoCamera = new Camera();
   const eye = new Vector3(0, 1.4, 8);
 
-  const photoOf = () => (view === 'angle' && state && mood !== 'studio' ? PHOTOS[state.env] : null);
+  const photoOf = () => (view === 'angle' && state && mood !== 'studio'
+    ? photoFor(state.env, state.shape, renderer.domElement.width / renderer.domElement.height) : null);
 
   /** The window of the picture as a texture; what falls outside it is a soft blur of its edges. */
   const backdrop = (file, [x, y, w, h], cutout = false) => {
