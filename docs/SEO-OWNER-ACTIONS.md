@@ -79,7 +79,7 @@ Open owner actions:
 3. After deploy: submit /sitemap/ and /ru/sitemap/ in Google Search Console (we do not touch GSC ourselves).
 
 ## Frameless glazing configurator (R-085)
-1. Review the configurator on a real phone and approve merge + deploy.
+1. Deployed 2026-12-25 with owner approval. Review it on a real phone and send remarks.
 2. Confirm tariffs for systems shown as "price on request": SLIDING MAX SLIM, TIARA TWIN, GILIOTINA MONO / TWIN.
 3. Decide surcharges (if any) for tinted / satin glass, profile colour and handles - they do not change the price now.
 4. Confirm the glass colours, profile colours and handle types offered are really available for every system.
