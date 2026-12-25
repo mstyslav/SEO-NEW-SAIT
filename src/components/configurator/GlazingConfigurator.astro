@@ -18,9 +18,9 @@ const opening = framelessConfig.fields.find((f) => f.id === 'opening')!.options!
 const multiplier = (value: string) => opening.find((o) => o.value === value)!.multiplier;
 const rates = {
   productUsdM2: tariff.productUsdM2,
-  // Installation in this configurator (owner decision 2026-12-25): $70 per m² at the site rate.
-  // The construction keeps the site-wide tariff.
-  installationUsdM2: 70,
+  // Frameless glazing installation is $70 per m² (owner, 2026-12-25), the same as in the «від»
+  // price blocks: both read tariffs.json.
+  installationUsdM2: tariff.installationUsdM2,
   installationRateUah: USD_UAH,
   usdRateUah: USD_UAH,
   hardware: hardwareTable,

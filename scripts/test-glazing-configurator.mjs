@@ -20,9 +20,9 @@ for (const s of SYSTEMS.filter((s) => !['fixed', 'none', 'momentum', 'atrium'].i
 const tariff = JSON.parse(fs.readFileSync('src/pricing/tariffs.json', 'utf8')).categories.frameless_glazing;
 const rates = { productUsdM2: tariff.productUsdM2, installationUsdM2: tariff.installationUsdM2, usdRateUah: 44.3, multipliers: { folding: 1, sliding: 1.12 } };
 
-// 5 × 2.5 m = 12.5 m²: 12.5 × 200 × 1.12 × 44.3 = 124 040; installation 12.5 × 60 × 44.3 = 33 225.
+// 5 × 2.5 m = 12.5 m²: 12.5 × 200 × 1.12 × 44.3 = 124 040; installation 12.5 × 70 × 44.3 = 38 763.
 const sliding = price(normalize({ system: 'sliding-next', width: 5000, height: 2500 }), { installation: true }, rates);
-assert.deepEqual([sliding.productUah, sliding.installationUah, sliding.totalUah], [124040, 33225, 157265]);
+assert.deepEqual([sliding.productUah, sliding.installationUah, sliding.totalUah], [124040, 38763, 162803]);
 const folding = price(normalize({ system: 'tiara-max', width: 5000, height: 2500 }), { installation: false }, rates);
 assert.deepEqual([folding.productUah, folding.installationUah, folding.totalUah], [110750, 0, 110750]);
 for (const id of ['sliding-max-slim', 'tiara-twin', 'giliotina-mono', 'giliotina-twin', 'giliotina-twin-top', 'giliotina-thermo', 'giliotina-thermo-top', 'giliotina-balcon']) {
@@ -45,8 +45,8 @@ assert.equal(normalize({ system: 'sliding-slim', width: 6000, opening: 'left' })
 const wall = (system, width) => ({ system, width, opening: 'left' });
 const walls = { front: wall('sliding-next', 5000), left: wall('tiara-max', 3000), right: wall('none', 3000), back: wall('fixed', 3000) };
 const l = project({ shape: 'left', height: 2500, installation: true, walls }, rates);
-assert.deepEqual([l.priced, l.totalUah, l.areaM2], [true, 243650, 20]);
-assert.equal(project({ shape: 'right', height: 2500, installation: true, walls }, rates).totalUah, 157265, 'open wall costs nothing');
+assert.deepEqual([l.priced, l.totalUah, l.areaM2], [true, 252511, 20]);
+assert.equal(project({ shape: 'right', height: 2500, installation: true, walls }, rates).totalUah, 162803, 'open wall costs nothing');
 assert.equal(project({ shape: 'box', height: 2500, installation: true, walls }, rates).priced, false, 'fixed wall has no tariff');
 assert.equal(project({ shape: 'left', height: 3000, installation: true, walls }, rates).height, 3000);
 assert.equal(project({ shape: 'straight', height: 9000, installation: true, walls }, rates).height, 3000);

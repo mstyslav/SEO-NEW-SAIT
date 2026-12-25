@@ -42,7 +42,7 @@
     "frameless_glazing": {
       "label": "Безрамне скління",
       "productUsdM2": 200,
-      "installationUsdM2": 60,
+      "installationUsdM2": 70,
       "installationEnabled": true,
       "config": "frameless-glazing"
     },
