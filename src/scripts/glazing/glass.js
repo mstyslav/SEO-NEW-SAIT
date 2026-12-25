@@ -49,7 +49,8 @@ const slidingSheet = (wall, height, options) => {
   const axis = data.base === undefined ? null : LEVEL - data.base;
   const bars = options.handle === 'bar' || options.handle === 'bar600';
 
-  // Drilling of the sashes that carry hardware, `edge`: which vertical edge it is measured from.
+  // Drilling of the sashes that carry hardware, seen from outside like the sides of the configurator.
+  // `edge`: the vertical edge it is measured from; on a side opening, the edge at the far jamb.
   const drilled = [];
   if (axis !== null) {
     const holes = lock === 'smart' ? [hole(12, 31, axis - 20), hole(12, 31, axis + 20)] : handleHoles(options.handle, axis);
@@ -57,7 +58,7 @@ const slidingSheet = (wall, height, options) => {
     if (lock === 'glass') holes.push(hole(10, 58, axis - (bars ? 0 : 100)));
     const smartKeeper = lock === 'smart' && center;
     if (holes.length) {
-      if (!center) drilled.push({ role: 'leading', holes, edge: wall.opening === 'right' ? 'right' : 'left' });
+      if (!center) drilled.push({ role: 'leading', holes, edge: wall.opening === 'right' ? 'left' : 'right' });
       else {
         const second = smartKeeper ? holes : handleHoles(options.handle, axis);
         drilled.push({ role: 'centerLeft', holes, edge: 'right' });

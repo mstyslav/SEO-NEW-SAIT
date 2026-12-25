@@ -164,6 +164,9 @@ console.log('OK: glazing configurator (catalog limits, prices, layouts).');
   // centre opening: (4000 - 62 + 2*13 - 5) / 4 = 989.75
   assert.equal(pane('sliding-slim', {}, { opening: 'center' }).panes[0].w, 989);
   assert.deepEqual(pane('sliding-smart').panes[0].holes, [{ d: 32, x: 100, y: 1020 }]);
+  // parked to the left, the last sash carries the handle at its right edge (seen from outside), and back
+  assert.equal(pane('sliding-slim').panes[0].edge, 'right');
+  assert.equal(pane('sliding-slim', {}, { opening: 'right' }).panes[0].edge, 'left');
   assert.deepEqual(pane('sliding-track', { handle: 'bar' }).panes[0].holes.map((h) => h.y), [859, 1159]);
   assert.deepEqual(pane('sliding-next', { lock: 'smart' }).panes[0].holes.map((h) => [h.d, h.x, h.y]), [[12, 31, 1008], [12, 31, 1048]]);
   assert.equal(pane('sliding-next').panes[0].w, null);
