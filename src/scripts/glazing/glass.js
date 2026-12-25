@@ -1,6 +1,6 @@
 /**
  * Glass cutting sheet: pane sizes and drilling of one wall, by the formulas and hole layouts of the
- * PanoramGlass technical catalogues ("Расчет ... размеров стекла", "Расположение отверстий в стекле").
+ * The maker's technical catalogues ("Расчет ... размеров стекла", "Расположение отверстий в стекле").
  * Sizes in mm. Where a catalogue gives no formula (NEXT family, guillotines) nothing is calculated:
  * the maker's cutting programme does it, and the sheet says so.
  */
