@@ -6,11 +6,11 @@
  * sky occlusion) by averaging jittered frames, so rotating stays fast.
  */
 import {
-  ACESFilmicToneMapping, Box3, BoxGeometry, BufferGeometry, CanvasTexture, Color,
+  ACESFilmicToneMapping, AdditiveBlending, Box3, BoxGeometry, BufferGeometry, CanvasTexture, Color,
   CylinderGeometry, DirectionalLight, EquirectangularReflectionMapping, Group, HemisphereLight, Line,
   LineBasicMaterial, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial,
   PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, PointLight, Raycaster,
-  RepeatWrapping, Scene, ShadowMaterial, Sprite, SpriteMaterial, SRGBColorSpace, TextureLoader,
+  RepeatWrapping, Scene, ShadowMaterial, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, TextureLoader,
   TorusGeometry, Vector2, Vector3, WebGLRenderer
 } from 'three';
 import { fixatorSides } from './model.js';
@@ -404,7 +404,7 @@ export async function createScene(host, { onSashTap } = {}) {
     return mesh;
   };
 
-  const sofa = (width, x, z, colour = 0xd8d0c2) => {
+  const sofa = (width, x, z, colour = 0xd8d0c2, tones = [0x41483c, 0xa9603a, 0xece7dc]) => {
     const g = new Group();
     const cloth = std(colour, 1);
     const wood = surface('cladding', 2, 0.4, 2, { color: 0x9c8474, roughness: 0.45 });
@@ -427,9 +427,9 @@ export async function createScene(host, { onSashTap } = {}) {
       p.rotation.set(-0.24, turn * 0.6, turn);
       g.add(p);
     };
-    pillow(0x41483c, -width / 2 + 0.37, 0.14);
-    pillow(0xa9603a, width / 2 - 0.4, -0.16);
-    pillow(0xece7dc, width / 2 - 0.72, 0.1);
+    pillow(tones[0], -width / 2 + 0.37, 0.14);
+    pillow(tones[1], width / 2 - 0.4, -0.16);
+    pillow(tones[2], width / 2 - 0.72, 0.1);
     g.position.set(x, 0, z);
     return g;
   };
@@ -486,26 +486,61 @@ export async function createScene(host, { onSashTap } = {}) {
 
   /* ---------- interior ---------- */
 
-  /** Soft abstract canvas for the wall, drawn in code. */
+  /** Misty ridges in a dark frame, drawn in code. */
   const artwork = () => canvasTexture(512, 640, (g, w, h) => {
-    g.fillStyle = '#e9dfd0';
+    const sky = g.createLinearGradient(0, 0, 0, h);
+    sky.addColorStop(0, '#d9cdbb');
+    sky.addColorStop(1, '#8d8175');
+    g.fillStyle = sky;
     g.fillRect(0, 0, w, h);
-    const disc = (x, y, r, tone) => { g.fillStyle = tone; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); };
-    disc(w * 0.62, h * 0.3, w * 0.2, '#b9653f');
-    g.fillStyle = '#1f4d3c';
-    g.beginPath();
-    g.moveTo(0, h * 0.78);
-    g.bezierCurveTo(w * 0.25, h * 0.45, w * 0.55, h * 0.95, w, h * 0.55);
-    g.lineTo(w, h);
-    g.lineTo(0, h);
-    g.fill();
-    disc(w * 0.28, h * 0.55, w * 0.09, '#d8b98a');
-    g.strokeStyle = '#2b2b28';
-    g.lineWidth = 3;
-    g.beginPath();
-    g.arc(w * 0.4, h * 0.42, w * 0.27, Math.PI * 0.85, Math.PI * 1.75);
-    g.stroke();
+    const rnd = random(77);
+    ['#8b8076', '#665c54', '#47403a', '#2c2825'].forEach((tone, layer) => {
+      g.fillStyle = tone;
+      g.beginPath();
+      g.moveTo(0, h);
+      for (let x = 0; x <= w; x += 32) g.lineTo(x, h * (0.45 + layer * 0.13) + Math.sin(x / 90 + layer * 2) * 34 + rnd() * 26);
+      g.lineTo(w, h);
+      g.fill();
+    });
   });
+
+  /* Light and soft shade painted on flat sheets: the look of baked lighting at no render cost. */
+  const gradient = (kind) => canvasTexture(128, 128, (g, w, h) => {
+    const paint = kind === 'wash' ? g.createLinearGradient(0, 0, 0, h) : g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+    paint.addColorStop(0, 'rgba(255,255,255,1)');
+    paint.addColorStop(kind === 'wash' ? 0.35 : 0.5, `rgba(255,255,255,${kind === 'wash' ? 0.38 : 0.55})`);
+    paint.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = paint;
+    g.fillRect(0, 0, w, h);
+  });
+  const sheet = (w, h, kind, options) => new Mesh(new PlaneGeometry(w, h), new MeshBasicMaterial({ map: gradient(kind), transparent: true, depthWrite: false, toneMapped: false, ...options }));
+  /** Warm light falling on a wall: from a strip downwards (`wash`) or around a lamp (`halo`). */
+  const light = (w, h, x, y, z, strength, kind = 'wash') => {
+    const mesh = sheet(w, h, kind, { color: 0xffb368, opacity: strength, blending: AdditiveBlending });
+    mesh.position.set(x, y, z);
+    return mesh;
+  };
+  /** Contact shadow under a piece of furniture. */
+  const shade = (w, d, x, z, strength = 0.6) => {
+    const mesh = sheet(w, d, 'halo', { color: 0x000000, opacity: strength });
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.set(x, 0.016, z);
+    return mesh;
+  };
+
+  const carpet = (w, d, x, z) => {
+    const map = canvasTexture(256, 192, (g, cw, ch) => {
+      g.fillStyle = '#4f463e';
+      g.fillRect(0, 0, cw, ch);
+      const rnd = random(5);
+      for (let i = 0; i < 5200; i++) {
+        const tone = 50 + Math.floor(rnd() * 75);
+        g.fillStyle = `rgba(${tone + 14},${tone + 4},${tone - 8},.35)`;
+        g.fillRect(rnd() * cw, rnd() * ch, 2 + rnd() * 9, 1 + rnd() * 2);
+      }
+    });
+    return floor(w, d, new MeshStandardMaterial({ map, roughness: 1 }), x, z, 0.009);
+  };
 
   /** Walls and ceilings light the room but never shade it: the sun is outside of them. */
   const plain = (mesh) => {
@@ -527,16 +562,22 @@ export async function createScene(host, { onSashTap } = {}) {
     return g;
   };
 
+  /**
+   * A dark, warmly lit lounge behind the glazing: graphite walls, walnut slats with hidden light,
+   * glass pendant globes, caramel and graphite furniture. The lit wall behind the glazing keeps the
+   * profiles readable against the dark room.
+   */
   const interior = (W, H, D, cfg, evening, sofaWidth) => {
     const roomBack = -D - 1.3;
     const bx = W / 2 + 1.35;
     const ceiling = H + 0.5;
     const front = H + 1.3;
-    const metal = std(0x1c1d1f, 0.35, { metalness: 0.8 });
-    const brass = std(0xb89461, 0.3, { metalness: 1 });
-    const lit = std(0xfff4e2, 0.5, { emissive: new Color(0xffc988), emissiveIntensity: evening ? 3.2 : 0.9 });
-    const paint = () => std(0xe4dccd, 0.95);
-    const stone = () => std(0xcabfae, 0.95);
+    const metal = std(0x151517, 0.32, { metalness: 0.85 });
+    const brass = std(0xb08b56, 0.28, { metalness: 1 });
+    const lit = std(0xffe9cc, 0.5, { emissive: new Color(0xffb76a), emissiveIntensity: evening ? 3.4 : 2.2 });
+    const paint = () => std(0x2e2a28, 0.93);
+    const stone = () => std(0x423b36, 0.9);
+    const power = evening ? 1 : 0.72;
     const wall = (w, h, d, x, y, z, material = paint()) => plain(box(w, h, d, material, x, y, z));
     /** A part of the room shell and the rule that hides it when the camera is on its far side. */
     const part = (visible, ...meshes) => {
@@ -546,9 +587,16 @@ export async function createScene(host, { onSashTap } = {}) {
       shell.push({ object: g, visible });
       return g;
     };
+    const walnut = (w, h, tone = 0x8d674c) => surface('cladding', w, h, 1.4, { color: tone, roughness: 0.4 });
+    /** Vertical slats over a dark base, centred on x. */
+    const slats = (into, width, height, x, z) => {
+      into.add(wall(width, height, 0.02, x, height / 2, z, std(0x18100b, 0.8)));
+      const wood = walnut(0.06, height);
+      for (let i = 0, n = Math.max(1, Math.round(width / 0.09)); i < n; i++) into.add(plain(box(0.052, height, 0.04, wood, x - width / 2 + (i + 0.5) * (width / n), height / 2, z + 0.025)));
+    };
 
-    environment.add(floor(2 * bx + 9, 14 - roomBack, surface('parquet', 2 * bx + 9, 14 - roomBack, 2.6, { roughness: 0.34, color: 0xd9c2a8 }), 0, (14 + roomBack) / 2, -0.002));
-    environment.add(floor(2 * bx, -roomBack - 0.1, new ShadowMaterial({ opacity: 0.08 }), 0, roomBack / 2, 0.001));
+    environment.add(floor(2 * bx + 9, 14 - roomBack, surface('parquet', 2 * bx + 9, 14 - roomBack, 2.6, { roughness: 0.42, color: 0x6f573f, envMapIntensity: 0.12 }), 0, (14 + roomBack) / 2, -0.002));
+    environment.add(floor(2 * bx, -roomBack - 0.1, new ShadowMaterial({ opacity: 0.18 }), 0, roomBack / 2, 0.001));
 
     // The wall the glazing stands in. A side with a glazed wall stays open up to the room corner.
     const reach = bx + 4;
@@ -557,120 +605,134 @@ export async function createScene(host, { onSashTap } = {}) {
       const id = side < 0 ? 'left' : 'right';
       const from = cfg.walls.some((w) => w.id === id) ? bx : W / 2 + 0.07;
       facade.push(wall(reach - from, front, 0.16, side * (from + reach) / 2, front / 2, -0.04, stone()));
-      facade.push(wall(reach - from, 0.09, 0.02, side * (from + reach) / 2, 0.045, 0.05, std(0xded5c6, 0.7)));
+      facade.push(wall(reach - from, 0.07, 0.02, side * (from + reach) / 2, 0.035, 0.05, std(0x1d1a17, 0.5)));
     }
     // With glazed side walls the partition stands free: nothing hangs above it.
-    if (cfg.walls.length === 1) facade.push(wall(W + 0.14, front - H - 0.03, 0.16, 0, (front + H + 0.03) / 2, -0.04, stone()));
-    // Walnut slats on the left of the opening.
-    if (!cfg.walls.some((w) => w.id === 'left')) {
-      const walnut = surface('cladding', 0.06, front, 1.4, { color: 0x8a6a50, roughness: 0.45 });
-      facade.push(wall(0.98, front, 0.02, -W / 2 - 0.62, front / 2, 0.05, std(0x1d1510, 0.8)));
-      for (let x = -W / 2 - 1.08; x < -W / 2 - 0.14; x += 0.105) facade.push(plain(box(0.058, front, 0.05, walnut, x, front / 2, 0.08)));
+    if (cfg.walls.length === 1) {
+      facade.push(wall(W + 0.14, front - H - 0.03, 0.16, 0, (front + H + 0.03) / 2, -0.04, stone()));
+      facade.push(plain(box(W + 0.1, 0.014, 0.03, lit, 0, H + 0.11, 0.05)), light(W + 0.3, 0.5, 0, H + 0.36, 0.055, 0.34 * power));
+      facade[facade.length - 1].rotation.z = Math.PI;
     }
-    // A brass wall lamp on the right.
-    for (const side of [1]) {
-      if (cfg.walls.some((w) => w.id === (side < 0 ? 'left' : 'right'))) continue;
-      const x = side * (W / 2 + 0.55);
-      facade.push(box(0.05, 0.34, 0.05, brass, x, 1.75, 0.09), box(0.03, 0.3, 0.012, lit, x, 1.75, 0.122));
+    if (!cfg.walls.some((w) => w.id === 'left')) {
+      const panel = new Group();
+      slats(panel, 0.98, front, -W / 2 - 0.62, 0.05);
+      facade.push(panel);
+    }
+    // A tall black sconce on the right, lighting the wall up and down.
+    if (!cfg.walls.some((w) => w.id === 'right')) {
+      const x = W / 2 + 0.55;
+      facade.push(box(0.07, 0.62, 0.05, metal, x, 1.65, 0.07), box(0.014, 0.52, 0.012, lit, x, 1.65, 0.102), light(0.8, 1.5, x, 1.65, 0.046, 0.5 * power, 'halo'));
     }
     part((c) => c.y < front, ...facade);
 
-    // Near room: ceiling with two light lines, side walls and a far wall for the view from behind.
+    // Near room: dark ceiling with two light lines, side walls and a far wall for the view from behind.
     part((c) => c.y < front - 0.05,
-      wall(2 * reach, 0.08, 14, 0, front + 0.04, 7, new MeshBasicMaterial({ color: evening ? 0x8d857a : 0xe9e5de, toneMapped: false })),
+      wall(2 * reach, 0.08, 14, 0, front + 0.04, 7, new MeshBasicMaterial({ color: 0x25221f, toneMapped: false })),
       plain(box(0.05, 0.015, 3.2, lit, -W / 2 - 0.1, front - 0.008, 2)),
       plain(box(0.05, 0.015, 3.2, lit, W / 2 + 0.1, front - 0.008, 2)));
     for (const side of [-1, 1]) part((c) => c.x * side < reach, wall(0.1, front, 14, side * reach, front / 2, 7));
     part((c) => c.z < 13.5, wall(2 * reach, front, 0.1, 0, front / 2, 14));
 
-    // Far room.
+    // Far room: a dropped ceiling with a light cove along the back wall.
     part((c) => c.y < ceiling,
-      wall(2 * bx, 0.08, -roomBack - 0.12, 0, ceiling + 0.04, (roomBack - 0.12) / 2, new MeshBasicMaterial({ color: evening ? 0x8d857a : 0xe9e5de, toneMapped: false })),
+      wall(2 * bx, 0.08, -roomBack - 0.12, 0, ceiling + 0.04, (roomBack - 0.12) / 2, new MeshBasicMaterial({ color: 0x2b2724, toneMapped: false })),
       plain(box(2 * bx - 0.3, 0.02, 0.05, lit, 0, ceiling - 0.012, roomBack + 0.2)));
     for (const side of [-1, 1]) {
       const x = side * bx;
       part((c) => c.x * side < bx,
-        wall(0.1, ceiling + 3, -roomBack - 0.12, x, (ceiling + 3) / 2, (roomBack - 0.12) / 2, side < 0 ? std(0xc9b9a3, 0.95) : paint()),
-        box(0.02, 0.09, -roomBack - 0.12, metal, x - side * 0.06, 0.045, (roomBack - 0.12) / 2));
+        wall(0.1, ceiling + 3, -roomBack - 0.12, x, (ceiling + 3) / 2, (roomBack - 0.12) / 2),
+        box(0.02, 0.07, -roomBack - 0.12, metal, x - side * 0.06, 0.035, (roomBack - 0.12) / 2));
     }
 
-    // Back wall: walnut shelving, painted wall with a picture, tall window with curtains.
+    // Back wall: lit shelving, a walnut feature wall behind the sofa, a tall window with drapes.
     const back = new Group();
     const roomW = 2 * bx;
-    const winW = Math.min(roomW * 0.4, 2.6);
+    const winW = Math.min(roomW * 0.34, 2.4);
     const solid = roomW - winW;
     const winX = bx - winW / 2;
-    back.add(wall(solid, ceiling, 0.1, -bx + solid / 2, ceiling / 2, roomBack, std(0x3f5c4d, 0.95)));
+    const winLeft = winX - winW / 2;
+    back.add(wall(solid, ceiling, 0.1, -bx + solid / 2, ceiling / 2, roomBack));
     back.add(wall(winW, 3.28, 0.1, winX, ceiling + 1.36, roomBack));
-    back.add(wall(solid, 3, 0.1, -bx + solid / 2, ceiling + 1.5, roomBack, std(0x3f5c4d, 0.95)));
-    for (let i = 0; i <= 2; i++) back.add(plain(box(0.045, ceiling - 0.28, 0.06, metal, bx - 0.02 - ((winW - 0.04) * i) / 2, (ceiling - 0.28) / 2, roomBack + 0.02)));
-    for (const y of [0.02, ceiling - 0.3]) back.add(plain(box(winW, 0.04, 0.06, metal, winX, y, roomBack + 0.02)));
-    const fabric = std(0xf4efe4, 1, { transparent: true, opacity: 0.86, emissive: new Color(0x2e2a24) });
-    for (const [from, to] of [[winX - winW / 2 - 0.06, winX - winW / 2 + 0.34], [bx - 0.36, bx - 0.04]]) {
-      for (let x = from; x < to; x += 0.075) {
-        const fold = new Mesh(new CylinderGeometry(0.036, 0.05, ceiling - 0.06, 10), fabric);
-        fold.position.set(x, (ceiling - 0.06) / 2, roomBack + 0.13 + (Math.round((x - from) / 0.075) % 2) * 0.028);
+    back.add(wall(solid, 3, 0.1, -bx + solid / 2, ceiling + 1.5, roomBack));
+    for (let i = 0; i <= 2; i++) back.add(plain(box(0.055, ceiling - 0.28, 0.07, metal, bx - 0.02 - ((winW - 0.04) * i) / 2, (ceiling - 0.28) / 2, roomBack + 0.02)));
+    for (const y of [0.02, ceiling * 0.68, ceiling - 0.3]) back.add(plain(box(winW, 0.05, 0.07, metal, winX, y, roomBack + 0.02)));
+    const drape = std(0x6b5747, 1);
+    for (const [from, to] of [[winLeft - 0.1, winLeft + 0.36], [bx - 0.42, bx - 0.04]]) {
+      for (let x = from; x < to; x += 0.072) {
+        const fold = new Mesh(new CylinderGeometry(0.036, 0.052, ceiling - 0.06, 12), drape);
+        fold.position.set(x, (ceiling - 0.06) / 2, roomBack + 0.14 + (Math.round((x - from) / 0.072) % 2) * 0.032);
         back.add(fold);
       }
     }
-    back.add(plain(box(winW + 0.3, 0.03, 0.03, metal, winX - 0.05, ceiling - 0.05, roomBack + 0.16)));
+    back.add(plain(box(winW + 0.4, 0.035, 0.035, metal, winX - 0.06, ceiling - 0.05, roomBack + 0.17)));
 
-    const niche = Math.min(1.25, solid * 0.34);
+    const niche = Math.min(1.15, solid * 0.3);
     const nx = Math.max(-bx + 0.12, -W / 2 - 0.2) + niche / 2;
-    back.add(plain(box(niche, ceiling - 0.08, 0.05, surface('cladding', niche, ceiling, 2, { color: 0x6b523f, roughness: 0.45 }), nx, (ceiling - 0.08) / 2, roomBack + 0.07)));
-    const oak = surface('cladding', 2, 0.3, 2, { color: 0xe8d8c4 });
-    back.add(box(niche - 0.06, 0.42, 0.34, surface('cladding', niche, 0.42, 1.4, { color: 0x9a7b62, roughness: 0.4 }), nx, 0.25, roomBack + 0.27));
+    back.add(plain(box(niche, ceiling - 0.08, 0.05, walnut(niche, ceiling, 0x4a362a), nx, (ceiling - 0.08) / 2, roomBack + 0.07)));
+    back.add(box(niche - 0.06, 0.42, 0.34, std(0x232120, 0.35, { metalness: 0.3 }), nx, 0.25, roomBack + 0.27), box(niche - 0.3, 0.012, 0.012, brass, nx, 0.36, roomBack + 0.446));
     [0.42, 0.6, 0.78].forEach((level, i) => {
       const y = ceiling * level;
-      back.add(box(niche - 0.14, 0.035, 0.26, oak, nx, y, roomBack + 0.23));
-      back.add(box(niche - 0.14, 0.008, 0.02, lit, nx, y - 0.025, roomBack + 0.34));
+      back.add(box(niche - 0.14, 0.03, 0.26, metal, nx, y, roomBack + 0.23));
+      back.add(box(niche - 0.14, 0.008, 0.02, lit, nx, y - 0.022, roomBack + 0.34));
+      back.add(light(niche - 0.1, 0.34, nx, y - 0.19, roomBack + 0.105, 0.55 * power));
       const rnd = random(31 + i);
-      for (let k = 0; k < 6; k++) {
-        const tall = 0.16 + rnd() * 0.11;
-        back.add(box(0.038, tall, 0.17, std([0xe8e0d2, 0x1f4d3c, 0xb9653f][k % 3], 0.7), nx - niche * 0.34 + i * niche * 0.14 + k * 0.047, y + 0.018 + tall / 2, roomBack + 0.23));
+      for (let k = 0; k < 4; k++) {
+        const tall = 0.15 + rnd() * 0.1;
+        back.add(box(0.036, tall, 0.17, std([0xcdbba2, 0x2c2a29, 0x9a6a44][k % 3], 0.6), nx - niche * 0.34 + i * niche * 0.14 + k * 0.045, y + 0.016 + tall / 2, roomBack + 0.23));
       }
-      const vase = cylinder(0.035 + rnd() * 0.02, 0.055, 0.14 + rnd() * 0.08, std([0x2f3a35, 0xd9cdbb, 0x8c5a3c][i], 0.35), nx + niche * (0.26 - i * 0.05), y + 0.1, roomBack + 0.23);
-      back.add(vase);
+      back.add(cylinder(0.032 + rnd() * 0.02, 0.05, 0.14 + rnd() * 0.08, std([0x1f1d1c, 0xb59a76, 0x6d4a32][i], 0.28), nx + niche * (0.26 - i * 0.05), y + 0.1, roomBack + 0.23));
     });
 
     // Sofa group between the shelving and the window.
-    const sofaX = Math.min(Math.max(nx + niche / 2 + sofaWidth / 2 + 0.12, -0.35), winX - winW / 2);
-    const picture = new MeshStandardMaterial({ map: artwork(), roughness: 0.85 });
-    back.add(box(0.88, 1.1, 0.035, metal, sofaX, 1.66, roomBack + 0.075));
-    back.add(box(0.83, 1.05, 0.012, picture, sofaX, 1.66, roomBack + 0.1));
+    const sofaX = Math.min(Math.max(nx + niche / 2 + sofaWidth / 2 + 0.12, -0.35), winLeft);
+    const panelLeft = Math.max(nx + niche / 2 + 0.03, sofaX - sofaWidth / 2 - 0.12);
+    const panelRight = Math.min(winLeft - 0.14, sofaX + sofaWidth / 2 + 0.12);
+    if (panelRight - panelLeft > 0.3) {
+      const mid = (panelLeft + panelRight) / 2;
+      slats(back, panelRight - panelLeft, ceiling - 0.02, mid, roomBack + 0.06);
+      for (const x of [panelLeft - 0.015, panelRight + 0.015]) back.add(plain(box(0.014, ceiling - 0.1, 0.02, lit, x, ceiling / 2, roomBack + 0.085)), light(0.5, ceiling, x, ceiling / 2, roomBack + 0.108, 0.32 * power, 'halo'));
+    }
+    back.add(light(Math.min(solid - 0.2, 4), 1.1, -bx + solid / 2, ceiling - 0.56, roomBack + 0.11, 0.42 * power));
+    const picture = new MeshStandardMaterial({ map: artwork(), roughness: 0.7 });
+    back.add(box(0.8, 1, 0.03, brass, sofaX, 1.68, roomBack + 0.125));
+    back.add(box(0.76, 0.96, 0.012, picture, sofaX, 1.68, roomBack + 0.146));
     environment.add(back);
     shell.push({ object: back, visible: (c) => c.z > roomBack });
 
     const z = roomBack + 0.62;
-    environment.add(sofa(sofaWidth, sofaX, z, 0xd9d0bf));
-    environment.add(floor(sofaWidth + 1.25, 2.05, std(0xbfb3a0, 1), sofaX + 0.2, z + 0.72, 0.006));
-    environment.add(floor(sofaWidth + 1.05, 1.85, std(0xe6ded0, 1), sofaX + 0.2, z + 0.72, 0.009));
+    const chairX = Math.min(sofaX + sofaWidth / 2 + 0.55, bx - 0.65);
+    environment.add(carpet(sofaWidth + 1.3, 2.15, sofaX + 0.2, z + 0.72));
+    environment.add(shade(sofaWidth + 0.5, 1.3, sofaX, z + 0.05, 0.7), shade(1.25, 1.25, chairX, z + 0.95), shade(1, 1, sofaX + 0.12, z + 0.98, 0.55));
+    environment.add(sofa(sofaWidth, sofaX, z, 0x46423f, [0xa8703f, 0xc08a55, 0xd8c7ac]));
     environment.add(prop('coffee_table_round_01', 0.4, sofaX + 0.12, z + 0.98));
     environment.add(prop('potted_plant_04', 0.2, sofaX, z + 0.96, 0, 0.4), books(sofaX + 0.28, 0.4, z + 1.02));
-    environment.add(armchair(Math.min(sofaX + sofaWidth / 2 + 0.55, bx - 0.65), z + 0.95, -1.05, 0x9d5a38));
+    environment.add(armchair(chairX, z + 0.95, -1.05, 0xa4693b));
     environment.add(prop('potted_plant_01', 1.55, bx - 0.55, roomBack + 0.6, 0.6));
     environment.add(prop('potted_plant_02', 0.6, -bx + 0.45, Math.min(-0.5, roomBack + 1.55), 1.2));
 
-    // Arched floor lamp over the sofa and a pendant by the window.
+    // A floor lamp at the sofa and a ring chandelier over the table.
     const lampX = sofaX - sofaWidth / 2 - 0.12;
     environment.add(cylinder(0.16, 0.17, 0.035, metal, lampX, 0.018, z), cylinder(0.014, 0.014, 1.55, brass, lampX, 0.79, z));
     const arc = new Mesh(new TorusGeometry(0.34, 0.012, 10, 40, Math.PI), brass);
     arc.position.set(lampX + 0.34, 1.565, z);
     environment.add(arc);
-    const dome = (x, y, dz, radius) => {
-      const shade = cylinder(radius * 0.25, radius, radius * 0.8, metal, x, y, dz);
-      environment.add(shade, plain(cylinder(radius * 0.9, radius * 0.9, 0.012, lit, x, y - radius * 0.4, dz)));
-    };
-    dome(lampX + 0.68, 1.5, z, 0.14);
-    const px = Math.min(sofaX + sofaWidth / 2 + 0.5, bx - 0.7);
-    environment.add(cylinder(0.004, 0.004, ceiling - 2.05, metal, px, (ceiling + 2.05) / 2, z + 0.3));
-    dome(px, 2, z + 0.3, 0.2);
+    environment.add(cylinder(0.035, 0.14, 0.11, metal, lampX + 0.68, 1.5, z), plain(cylinder(0.126, 0.126, 0.012, lit, lampX + 0.68, 1.444, z)));
+
+    // Three glass globes at different heights beside the sofa; they stay clear of the picture.
+    const globeX = Math.min(sofaX + sofaWidth / 2 + 0.22, winLeft - 0.1);
+    const bulb = std(0xfff0d8, 0.3, { emissive: new Color(0xffc37a), emissiveIntensity: evening ? 2.4 : 1.5 });
+    const globes = [[-0.2, H - 0.34, 0.095], [0.06, H - 0.62, 0.13], [0.3, H - 0.44, 0.08]];
+    for (const [dx, y, radius] of globes) {
+      const globe = new Mesh(new SphereGeometry(radius, 24, 18), bulb);
+      globe.position.set(globeX + dx, y, z + 0.25);
+      environment.add(globe, cylinder(0.003, 0.003, ceiling - y - radius, metal, globeX + dx, (ceiling + y + radius) / 2, z + 0.25), cylinder(0.018, 0.018, 0.04, brass, globeX + dx, y + radius + 0.015, z + 0.25));
+    }
 
     // Foreground greenery in the near room, clear of the opening.
     environment.add(prop('potted_plant_02', 0.75, -W / 2 - 0.6, 0.55, 0.4));
     environment.add(prop('potted_plant_01', 1.5, W / 2 + 0.75, 0.6, 2.2));
     lamps[0].position.set(lampX + 0.68, 1.35, z + 0.15);
-    lamps[1].position.set(px, 1.8, z + 0.3);
+    lamps[1].position.set(globeX + 0.06, H - 0.75, z + 0.4);
     lamps[2].position.set(0, front - 0.3, 2.2);
   };
 
@@ -1051,9 +1113,9 @@ export async function createScene(host, { onSashTap } = {}) {
       const indoors = cfg.env === 'interior' && mood !== 'studio';
       lamp.intensity = indoors ? Math.max(MOODS[mood].lamp * 0.5, 1.5) : MOODS[mood].lamp;
       // A room is darker than the open air: less sky light, a lower exposure.
-      scene.environmentIntensity = MOODS[mood].env * (indoors ? 0.62 : 1);
-      renderer.toneMappingExposure = MOODS[mood].exposure * (indoors ? 0.9 : 1);
-      lamps.forEach((light, i) => { light.intensity = indoors ? (mood === 'evening' ? [7, 7, 10] : [2, 2, 3])[i] : 0; });
+      scene.environmentIntensity = MOODS[mood].env * (indoors ? 0.55 : 1);
+      renderer.toneMappingExposure = MOODS[mood].exposure * (indoors ? 0.96 : 1);
+      lamps.forEach((light, i) => { light.intensity = indoors ? (mood === 'evening' ? [8, 10, 9] : [5, 7, 5])[i] : 0; });
       buildConstruction(cfg);
       buildDimensions(cfg);
       if (first) resize();
