@@ -1,5 +1,5 @@
 /** Dimensioned front drawing (SVG, seen from outside) of the configured glazing. Units: mm. */
-export function drawingSvg(cfg) {
+export function drawingSvg(cfg, emptyText = '') {
   const { width: W, height: H, sashes: n, type, opening } = cfg;
   const u = Math.max(W, H * 1.6) / 100; // text / stroke unit, so labels stay readable at any size
   const sw = W / n;
@@ -15,10 +15,16 @@ export function drawingSvg(cfg) {
     for (const d of [-0.45, 0.45]) line(x2, y2, x2 - head * Math.cos(a + d), y2 - head * Math.sin(a + d));
   };
 
+  if (type === 'none') {
+    out.push(`<rect x="0" y="0" width="${W}" height="${H}" fill="none" stroke="#8a948f" stroke-width="${u * 0.3}" stroke-dasharray="${u * 1.5} ${u}"/>`);
+    text(W / 2, H / 2, emptyText, 3);
+  }
   for (let i = 0; i < n; i++) {
     const x = i * sw;
     out.push(`<rect x="${x}" y="0" width="${sw}" height="${H}" fill="#e3f2f0" stroke="#17201c" stroke-width="${u * 0.22}"/>`);
-    if (type === 'guillotine') {
+    if (type === 'fixed') {
+      text(x + sw / 2, H / 2, i + 1, 2.6, 'font-weight="700"');
+    } else if (type === 'guillotine') {
       line(x, H / 3, x + sw, H / 3);
       line(x, (H * 2) / 3, x + sw, (H * 2) / 3);
       arrow(x + sw / 2, H * 0.86, x + sw / 2, H * 0.54);
@@ -39,7 +45,7 @@ export function drawingSvg(cfg) {
     }
     text(x + sw / 2, H + u * 3.5, Math.round(sw), n > 8 ? 1.6 : 2);
   }
-  out.push(`<rect x="0" y="0" width="${W}" height="${H}" fill="none" stroke="#07583a" stroke-width="${u * 0.6}"/>`);
+  if (type !== 'none') out.push(`<rect x="0" y="0" width="${W}" height="${H}" fill="none" stroke="#07583a" stroke-width="${u * 0.6}"/>`);
 
   const top = -u * 4;
   line(0, top, W, top);

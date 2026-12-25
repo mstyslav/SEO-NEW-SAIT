@@ -1,5 +1,5 @@
 /** Wires the controls of GlazingConfigurator.astro to the model, the drawing and the 3D scene. */
-import { normalize, price, getSystem } from './model.js';
+import { project, getSystem, SHAPES, ENVIRONMENTS } from './model.js';
 import { drawingSvg } from './drawing.js';
 
 const root = document.querySelector('[data-gz]');
@@ -12,148 +12,217 @@ function init(root) {
   const $ = (s) => root.querySelector(s);
   const $$ = (s) => [...root.querySelectorAll(s)];
 
+  const wall = (width, sashes) => ({ system: 'sliding-next', width, sashes, opening: 'left' });
   const state = {
-    system: 'sliding-next', width: 5000, height: 2500, sashes: 5, opening: 'left',
+    env: 'terrace', shape: 'straight', height: 2500,
+    walls: { front: wall(5000, 5), left: wall(3000, 3), right: wall(3000, 3), back: wall(5000, 5) },
     glass: 'clear', color: '7016', handle: 'knob', installation: true, mood: 'day', dimensions: true
   };
-  const lastSystem = { sliding: 'sliding-next', folding: 'tiara-max', guillotine: 'giliotina-mono' };
-  const URL_KEYS = { s: 'system', w: 'width', h: 'height', n: 'sashes', o: 'opening', g: 'glass', c: 'color', k: 'handle', i: 'installation' };
-  const ALLOWED = { glass: Object.keys(T.glasses), color: Object.keys(T.colors), handle: Object.keys(T.handles) };
+  const lastSystem = { sliding: 'sliding-next', folding: 'tiara-max', guillotine: 'giliotina-mono', fixed: 'fixed', none: 'none' };
+  const URL_KEYS = { e: 'env', f: 'shape', h: 'height', g: 'glass', c: 'color', k: 'handle', i: 'installation' };
+  const ALLOWED = { env: ENVIRONMENTS, shape: Object.keys(SHAPES), glass: Object.keys(T.glasses), color: Object.keys(T.colors), handle: Object.keys(T.handles) };
 
-  // Restore a shared project from the link.
+  // Restore a shared project from the link: ?f=left&front=sliding-next.5000.5.left…
   const query = new URLSearchParams(location.search);
   for (const [key, field] of Object.entries(URL_KEYS)) {
     const value = query.get(key);
     if (value === null || (ALLOWED[field] && !ALLOWED[field].includes(value))) continue;
-    state[field] = field === 'installation' ? value === '1' : ['width', 'height', 'sashes'].includes(field) ? Number(value) : value;
+    state[field] = field === 'installation' ? value === '1' : field === 'height' ? Number(value) : value;
   }
+  for (const [id, target] of Object.entries(state.walls)) {
+    const value = query.get(id);
+    if (!value) continue;
+    const [system, width, sashes, opening] = value.split('.');
+    Object.assign(target, { system, width: Number(width), sashes: Number(sashes), opening });
+  }
+  // Short form for links from system pages: ?s=sliding-slim
+  if (query.get('s')) state.walls.front.system = query.get('s');
 
-  let config;
+  let edit = 'front';
   let result;
   let scene = null;
-  let isOpen = false;
+  let open = 0;
 
   const money = (v) => `${v.toLocaleString(locale === 'uk' ? 'uk-UA' : 'ru-UA')} грн`;
+  const current = () => result.walls.find((w) => w.id === edit);
+  const systemName = (w) => (w.type === 'none' ? T.types.none : w.type === 'fixed' ? T.fixedName : getSystem(w.system).name);
 
   const shareUrl = () => {
     const url = new URL(location.pathname, location.origin);
     for (const [key, field] of Object.entries(URL_KEYS)) {
-      const value = field === 'installation' ? (state.installation ? '1' : '0') : state[field];
-      url.searchParams.set(key, value);
+      url.searchParams.set(key, field === 'installation' ? (state.installation ? '1' : '0') : state[field]);
+    }
+    for (const id of SHAPES[state.shape]) {
+      const w = state.walls[id];
+      url.searchParams.set(id, [w.system, w.width, w.sashes, w.opening].join('.'));
     }
     return url.href;
   };
 
-  const specLines = () => {
-    const lines = [
-      `${T.system}: ${getSystem(config.system).name} (${T.spec[config.type]})`,
-      `${T.width}: ${config.width}`,
-      `${T.height}: ${config.height}`,
-      `${config.type === 'guillotine' ? T.modules : T.sashes}: ${config.sashes}`
-    ];
-    if (config.type !== 'guillotine') lines.push(`${T.side}: ${T.openings[config.opening]}`);
-    lines.push(
-      `${T.glass}: ${T.glasses[state.glass]}`,
-      `${T.color}: ${T.colors[state.color]}`,
-      `${T.handle}: ${T.handles[state.handle]}`,
-      `${T.installation}: ${state.installation ? T.included : T.none}`
-    );
-    return lines;
+  const wallLine = (w) => {
+    const parts = [systemName(w)];
+    if (w.type === 'sliding' || w.type === 'folding' || w.type === 'guillotine') parts[0] += ` (${T.spec[w.type]})`;
+    parts.push(`${w.width} × ${result.height} мм`);
+    if (w.type === 'sliding' || w.type === 'folding') parts.push(`${T.sashes}: ${w.sashes}`, T.openings[w.opening]);
+    if (w.type === 'guillotine') parts.push(`${T.modules}: ${w.sashes}`);
+    if (w.type === 'fixed') parts.push(`${T.paneCount}: ${w.sashes}`);
+    return parts.join(', ');
   };
 
-  const render = (fromUser = true) => {
-    config = normalize(state);
-    Object.assign(state, { system: config.system, width: config.width, height: config.height, sashes: config.sashes });
-    if (config.type !== 'guillotine') state.opening = config.opening;
-    lastSystem[config.type] = config.system;
-    result = price(config, state, rates);
-    const system = getSystem(config.system);
+  const specLines = () => [
+    `${T.shapeLabel}: ${T.shapes[state.shape]} (${T.envs[state.env]})`,
+    ...result.walls.map((w) => `${T.wallNames[w.id]}: ${wallLine(w)}`),
+    `${T.glass}: ${T.glasses[state.glass]}`,
+    `${T.color}: ${T.colors[state.color]}`,
+    `${T.handle}: ${T.handles[state.handle]}`,
+    `${T.installation}: ${state.installation ? T.included : T.none}`
+  ];
 
-    $('[data-system]').value = config.system;
-    $$('[data-system] option').forEach((o) => { o.hidden = o.disabled = o.dataset.type !== config.type; });
+  const drawings = () => result.walls
+    .map((w) => `<figure>${result.walls.length > 1 ? `<figcaption>${T.wallNames[w.id]}</figcaption>` : ''}${drawingSvg({ ...w, height: result.height }, T.types.none)}</figure>`)
+    .join('');
+
+  const render = (fromUser = true) => {
+    if (state.env === 'interior' && state.shape === 'box') state.shape = 'u';
+    if (!SHAPES[state.shape].includes(edit)) edit = 'front';
+    result = project(state, rates);
+    state.height = result.height;
+    for (const w of result.walls) {
+      Object.assign(state.walls[w.id], { system: w.system, width: w.width });
+      if (w.type !== 'none') state.walls[w.id].sashes = w.sashes;
+      if (w.type === 'sliding' || w.type === 'folding') state.walls[w.id].opening = w.opening;
+    }
+    const w = current();
+    lastSystem[w.type] = w.system;
+    const system = getSystem(w.system);
+    const moving = w.type === 'sliding' || w.type === 'folding';
+
+    $('[data-system]').value = w.system;
+    $$('[data-system] option').forEach((o) => { o.hidden = o.disabled = o.dataset.type !== w.type; });
+    $('[data-system-block]').hidden = w.type === 'fixed' || w.type === 'none';
     $('[data-facts]').textContent = [
       `${T.height.split(',')[0]} ≤ ${system.maxHeight} ${T.sill}`,
-      `${T.glassMm}: ${system.glassMm} ${T.sill}`,
-      config.tracks ? `${T.tracks}: ${config.tracks}` : ''
+      system.glassMm ? `${T.glassMm}: ${system.glassMm} ${T.sill}` : '',
+      w.tracks ? `${T.tracks}: ${w.tracks}` : ''
     ].filter(Boolean).join(' · ');
     $$('[data-set]').forEach((b) => {
-      const current = b.dataset.set === 'type' ? config.type : state[b.dataset.set];
-      b.setAttribute('aria-pressed', String(b.dataset.value === current));
+      const value = b.dataset.set === 'type' ? w.type : b.dataset.set === 'opening' ? w.opening : state[b.dataset.set];
+      b.setAttribute('aria-pressed', String(b.dataset.value === value));
     });
-    $('[data-opening-block]').hidden = config.type === 'guillotine';
+    $('[data-set="shape"][data-value="box"]').hidden = state.env === 'interior';
+    $('[data-wall-block]').hidden = result.walls.length < 2;
+    $$('[data-wall]').forEach((b) => {
+      b.hidden = !SHAPES[state.shape].includes(b.dataset.wall);
+      b.setAttribute('aria-pressed', String(b.dataset.wall === edit));
+    });
+    $('[data-opening-block]').hidden = !moving;
+    $('[data-wallname]').textContent = result.walls.length > 1 ? T.wallNames[edit] : '';
     for (const id of ['width', 'height']) {
-      $(`[data-num="${id}"]`).value = config[id];
-      $(`[data-range="${id}"]`).value = config[id];
+      const value = id === 'width' ? w.width : result.height;
+      $(`[data-num="${id}"]`).value = value;
+      if (id === 'height') $('[data-range="height"]').max = Math.min(...result.walls.map((x) => getSystem(x.system).maxHeight));
+      $(`[data-range="${id}"]`).value = value;
     }
-    $('[data-range="height"]').max = system.maxHeight;
-    $('[data-range="height"]').value = config.height;
-    $('[data-count-label]').textContent = config.type === 'guillotine' ? T.modules : T.sashes;
-    $('[data-sashes]').textContent = config.sashes;
-    $('[data-count="-1"]').disabled = config.sashes <= config.minSashes;
-    $('[data-count="1"]').disabled = config.sashes >= config.maxSashes;
-    $('[data-sash-width]').textContent = config.sashWidth;
-    $('[data-notes]').hidden = !config.notes.length;
-    $('[data-notes]').textContent = config.notes.map((n) => T.notes[n]).join(' ');
+    $('[data-count-block]').hidden = w.type === 'none' || w.type === 'fixed';
+    $('[data-count-label]').textContent = w.type === 'guillotine' ? T.modules : T.sashes;
+    $('[data-sashes]').textContent = w.sashes;
+    $('[data-count="-1"]').disabled = w.sashes <= w.minSashes;
+    $('[data-count="1"]').disabled = w.sashes >= w.maxSashes;
+    $('[data-sash-width]').textContent = w.sashWidth;
+    const notes = [...new Set(result.walls.flatMap((x) => x.notes))];
+    $('[data-notes]').hidden = !notes.length;
+    $('[data-notes]').textContent = notes.map((n) => T.notes[n]).join(' ');
     $('[data-current="glass"]').textContent = T.glasses[state.glass];
     $('[data-current="color"]').textContent = T.colors[state.color];
     $('[data-install]').checked = state.installation;
 
+    const total = result.priced ? money(result.totalUah) : T.request;
+    $('[data-wall-rows]').innerHTML = result.walls
+      .map((x) => `<div><dt>${T.wallNames[x.id]} · ${systemName(x)}</dt><dd>${x.price.priced ? money(x.price.totalUah) : T.request}</dd></div>`)
+      .join('');
     $('[data-area]').textContent = `${result.areaM2.toFixed(2)} m²`;
     $('[data-product-price]').textContent = result.priced ? money(result.productUah) : T.request;
     $('[data-installation]').textContent = !state.installation ? T.none : result.priced ? money(result.installationUah) : T.request;
-    $('[data-total]').textContent = result.priced ? money(result.totalUah) : T.request;
+    $('[data-total]').textContent = total;
+    $('[data-partial]').hidden = result.priced || !result.totalUah;
+    $('[data-partial]').textContent = `${T.partial}: ${money(result.totalUah)}`;
     $('[data-request-note]').hidden = result.priced;
-    $('[data-project]').hidden = !result.priced;
+    $('[data-project]').hidden = !result.priced || !result.totalUah;
+    $('[data-bar-title]').textContent = `${result.walls.length > 1 ? T.whole : systemName(w)} · ${T.kit}`;
+    $('[data-bar-price]').textContent = total;
+    $('[data-bar-note]').textContent = state.installation ? T.withInstall : T.noInstall;
 
     const sizes = $('[data-sizes]:checked')?.value === 'own' ? T.sizesOwn : T.sizesMeasure;
     // "; " separates lines in the Telegram message (worker/index.ts). The link must stay here:
     // the anti-spam filter rejects links in the comment field.
     $('[data-field-config]').value = [...specLines(), sizes, `${T.printLink}: ${shareUrl()}`].join('; ');
-    $('[data-field-price]').value = result.priced ? money(result.totalUah) : T.request;
+    $('[data-field-price]').value = total;
 
-    if (!$('[data-drawing]').hidden) $('[data-drawing]').innerHTML = drawingSvg(config);
-    scene?.update({ ...config, ...state, opening: config.opening });
+    if (!$('[data-drawing]').hidden) $('[data-drawing]').innerHTML = drawings();
+    scene?.update({ ...state, walls: result.walls });
     if (fromUser) history.replaceState(null, '', shareUrl());
   };
 
-  const setOpen = (open) => {
-    isOpen = open;
-    $('[data-open]').textContent = open ? T.close : T.open;
-    $('[data-open]').setAttribute('aria-pressed', String(open));
-    scene?.setOpen(open);
+  const showOpen = (value) => {
+    open = value;
+    $('[data-open]').value = Math.round(value * 100);
+    $('[data-open-value]').textContent = `${Math.round(value * 100)}%`;
   };
 
   root.addEventListener('click', (event) => {
     const b = event.target.closest('button');
     if (!b) return;
     const d = b.dataset;
-    if (d.set === 'type') state.system = lastSystem[d.value];
+    const target = state.walls[edit];
+    if (d.step !== undefined) {
+      $$('[data-step]').forEach((t) => t.setAttribute('aria-selected', String(t === b)));
+      $$('[data-pane]').forEach((p) => { p.hidden = p.dataset.pane !== d.step; });
+      return;
+    }
+    if (d.set === 'type') target.system = lastSystem[d.value];
+    else if (d.set === 'opening') target.opening = d.value;
     else if (d.set) state[d.set] = d.value;
-    else if (d.count) state.sashes = config.sashes + Number(d.count);
+    else if (d.wall) edit = d.wall;
+    else if (d.count) target.sashes = current().sashes + Number(d.count);
     else if (d.view) return scene?.setView(d.view);
-    else if (d.mood) {
-      state.mood = d.mood;
-      $$('[data-mood]').forEach((m) => m.setAttribute('aria-pressed', String(m === b)));
+    else if (d.full !== undefined) {
+      const on = $('[data-viewport]').classList.toggle('gz-full');
+      b.setAttribute('aria-pressed', String(on));
+      return;
     } else if (d.dims !== undefined) {
       state.dimensions = !state.dimensions;
       b.setAttribute('aria-pressed', String(state.dimensions));
-    } else if (d.open !== undefined) return setOpen(!isOpen);
-    else if (d.tab) {
+    } else if (d.tab) {
       const drawing = d.tab === 'drawing';
-      $$('[data-tab]').forEach((t) => t.setAttribute('aria-selected', String(t === b)));
+      $$('[data-tab]').forEach((t) => t.setAttribute('aria-pressed', String(t === b)));
       $('[data-drawing]').hidden = !drawing;
       $('[data-canvas]').style.visibility = drawing ? 'hidden' : 'visible';
       $('[data-overlay]').hidden = drawing;
-      $('[data-views]').hidden = drawing;
-    } else return undefined;
+    } else return;
     render();
   });
 
-  $('[data-system]').addEventListener('change', (e) => { state.system = e.target.value; render(); });
+  $('[data-open]').addEventListener('input', (e) => {
+    showOpen(Number(e.target.value) / 100);
+    scene?.setOpen(open, false);
+  });
+  $('[data-system]').addEventListener('change', (e) => { state.walls[edit].system = e.target.value; render(); });
   $('[data-install]').addEventListener('change', (e) => { state.installation = e.target.checked; render(); });
   $$('[data-sizes]').forEach((r) => r.addEventListener('change', () => render()));
-  $$('[data-num]').forEach((input) => input.addEventListener('change', () => { state[input.dataset.num] = Number(input.value); render(); }));
-  $$('[data-range]').forEach((input) => input.addEventListener('input', () => { state[input.dataset.range] = Number(input.value); render(); }));
+  const resize = (id, value) => {
+    if (id === 'height') state.height = value;
+    else {
+      const pair = { front: 'back', back: 'front', left: 'right', right: 'left' }[edit];
+      state.walls[edit].width = state.walls[pair].width = value;
+    }
+    render();
+  };
+  $$('[data-num]').forEach((input) => input.addEventListener('change', () => resize(input.dataset.num, Number(input.value))));
+  $$('[data-range]').forEach((input) => input.addEventListener('input', () => resize(input.dataset.range, Number(input.value))));
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') $('[data-viewport]').classList.remove('gz-full'); });
+
+  // The fixed price bar (phones) steps aside once the request form is on screen.
+  new IntersectionObserver(([entry]) => $('[data-bar]').classList.toggle('is-away', entry.isIntersecting)).observe(document.getElementById('gz-request'));
 
   const status = (html) => {
     $('[data-status]').hidden = false;
@@ -172,7 +241,7 @@ function init(root) {
 
   // Same item shape as the other calculators, so /cart/ shows it unchanged.
   $('[data-project]').addEventListener('click', () => {
-    if (!result.priced) return;
+    if (!result.priced || !result.totalUah) return;
     let project = { items: [], note: '' };
     try { project = JSON.parse(localStorage.getItem('spaceGlassProject') || '{"items":[],"note":""}'); } catch { /* broken storage: start over */ }
     if (!Array.isArray(project.items)) project.items = [];
@@ -182,7 +251,7 @@ function init(root) {
       category: 'frameless_glazing',
       configuration: specLines().join(' · '),
       price: result.totalUah,
-      pricing: { locale, category: 'frameless_glazing', productName: T.product_name, parameters: { ...state }, areaM2: result.areaM2, productUah: result.productUah, extrasUah: 0, installationUah: result.installationUah, totalUah: result.totalUah },
+      pricing: { locale, category: 'frameless_glazing', productName: T.product_name, parameters: structuredClone(state), areaM2: result.areaM2, productUah: result.productUah, extrasUah: 0, installationUah: result.installationUah, totalUah: result.totalUah },
       quantity: 1
     });
     localStorage.setItem('spaceGlassProject', JSON.stringify(project));
@@ -200,8 +269,8 @@ function init(root) {
     sheet.id = 'gz-print';
     const row = (a, b) => `<tr><td>${a}</td><td>${b}</td></tr>`;
     const images = scene
-      ? `<img alt="${T.persp}" src="${scene.snapshot('angle')}"><div class="gz-print-row"><img alt="${T.front}" src="${scene.snapshot('inside')}"><div>${drawingSvg(config)}</div></div>`
-      : drawingSvg(config);
+      ? `<img alt="${T.persp}" src="${scene.snapshot('angle')}"><img alt="${T.front}" src="${scene.snapshot('outside')}">${drawings()}`
+      : drawings();
     sheet.innerHTML = `
       <header><div><h1>Space Glass</h1><div>${T.printTitle} · ${T.product_name}</div></div>
       <div>+38 (073) 425 14 00<br>info@space-glass.com.ua<br>space-glass.com.ua<br>${T.printDate}: ${new Date().toLocaleDateString('uk-UA')}</div></header>
@@ -226,16 +295,19 @@ function init(root) {
   // three.js is loaded after the controls and the price already work.
   import('./scene.js').then(({ createScene }) => {
     const host = $('[data-canvas]');
-    scene = createScene(host, { onSashTap: () => setOpen(!isOpen) });
+    scene = createScene(host, {
+      onSashTap: () => {
+        showOpen(open > 0.5 ? 0 : 1);
+        scene.setOpen(open);
+      }
+    });
     $('[data-loading]').remove();
     render(false);
-    scene.setOpen(isOpen);
+    scene.setOpen(open, false);
     new IntersectionObserver(([entry]) => scene.setVisible(entry.isIntersecting)).observe(host);
   }).catch((error) => {
     console.warn('3D preview unavailable', error);
     $('[data-loading]').textContent = T.noGl;
     $('[data-overlay]').hidden = true;
-    $('[data-views]').hidden = true;
   });
-
 }

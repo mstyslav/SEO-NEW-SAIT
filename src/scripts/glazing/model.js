@@ -27,10 +27,22 @@ export const SYSTEMS = [
   sys('optima', 'OPTIMA', 'folding', 650, 2000, '8'),
   sys('tiara-twin', 'TIARA TWIN', 'folding', 650, 2500, '28', false),
   sys('giliotina-mono', 'GILIOTINA MONO', 'guillotine', 3000, 3000, '8', false),
-  sys('giliotina-twin', 'GILIOTINA TWIN', 'guillotine', 4000, 3500, '22', false)
+  sys('giliotina-twin', 'GILIOTINA TWIN', 'guillotine', 4000, 3500, '22', false),
+  // Not catalog systems: a fixed glazed wall (no tariff yet) and a wall left open.
+  sys('fixed', '', 'fixed', 1000, 3000, '10', false),
+  sys('none', '', 'none', 10000, 3500, '')
 ];
 
-export const TYPES = ['sliding', 'folding', 'guillotine'];
+export const TYPES = ['sliding', 'fixed', 'none', 'folding', 'guillotine'];
+/** Footprint of the glazing: which walls exist. Four walls only make sense on a terrace. */
+export const SHAPES = {
+  straight: ['front'],
+  left: ['front', 'left'],
+  right: ['front', 'right'],
+  u: ['front', 'left', 'right'],
+  box: ['front', 'left', 'right', 'back']
+};
+export const ENVIRONMENTS = ['terrace', 'interior'];
 export const OPENINGS = ['left', 'center', 'right'];
 export const LIMITS = { minWidth: 1000, maxWidth: 10000, minHeight: 1000 };
 /** Narrowest sash the configurator offers, mm. */
@@ -60,7 +72,11 @@ export function normalize(input) {
   let maxSashes;
   let sashes;
 
-  if (system.type === 'guillotine') {
+  if (system.type === 'none') {
+    minSashes = maxSashes = sashes = 0;
+  } else if (system.type === 'fixed') {
+    minSashes = maxSashes = sashes = Math.ceil(width / system.maxSash);
+  } else if (system.type === 'guillotine') {
     // A module is a vertical stack of 3 panels; wide openings take several modules side by side.
     const modules = Math.ceil(width / system.maxSash);
     opening = 'center';
@@ -93,7 +109,7 @@ export function normalize(input) {
     sashes,
     minSashes,
     maxSashes,
-    sashWidth: Math.round(width / sashes),
+    sashWidth: sashes ? Math.round(width / sashes) : 0,
     opening,
     tracks,
     notes
@@ -103,10 +119,39 @@ export function normalize(input) {
 /** Price in UAH, or null when the system has no published tariff. */
 export function price(config, { installation }, rates) {
   const system = getSystem(config.system);
-  const areaM2 = (config.width / 1000) * (config.height / 1000);
+  const areaM2 = system.type === 'none' ? 0 : (config.width / 1000) * (config.height / 1000);
+  if (system.type === 'none') return { areaM2, priced: true, productUah: 0, installationUah: 0, totalUah: 0 };
   if (!system.priced) return { areaM2, priced: false };
   const multiplier = rates.multipliers[system.type];
   const productUah = Math.round(areaM2 * rates.productUsdM2 * multiplier * rates.usdRateUah);
   const installationUah = installation ? Math.round(areaM2 * rates.installationUsdM2 * rates.usdRateUah) : 0;
   return { areaM2, priced: true, productUah, installationUah, totalUah: productUah + installationUah };
+}
+
+/**
+ * Whole project: every wall of the shape, sharing one height (the lowest system limit wins).
+ * `state.walls[id]` = { system, width, sashes, opening }.
+ */
+export function project(state, rates) {
+  const ids = SHAPES[state.shape] ?? SHAPES.straight;
+  const limit = Math.min(...ids.map((id) => getSystem(state.walls[id].system).maxHeight));
+  const height = clamp(toInt(state.height, 2500), LIMITS.minHeight, limit);
+  // Opposite walls of one footprint have one length.
+  const same = { back: 'front', right: ids.includes('left') ? 'left' : 'right' };
+  const walls = ids.map((id) => {
+    const config = normalize({ ...state.walls[id], width: state.walls[same[id] ?? id].width, height });
+    return { id, ...config, price: price(config, state, rates) };
+  });
+  const priced = walls.every((w) => w.price.priced);
+  const sum = (key) => walls.reduce((total, w) => total + (w.price[key] ?? 0), 0);
+  return {
+    height,
+    walls,
+    areaM2: sum('areaM2'),
+    priced,
+    productUah: sum('productUah'),
+    installationUah: sum('installationUah'),
+    // With an unpriced wall this is only the calculated part, never the total.
+    totalUah: sum('totalUah')
+  };
 }

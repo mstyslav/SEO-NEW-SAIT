@@ -1,10 +1,10 @@
 // Frameless glazing configurator: limits match the catalog, price matches the site's formula.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { SYSTEMS, normalize, price, getSystem } from '../src/scripts/glazing/model.js';
+import { SYSTEMS, normalize, price, getSystem, project } from '../src/scripts/glazing/model.js';
 
 const catalog = fs.readFileSync('src/data/frameless-catalog.ts', 'utf8');
-for (const s of SYSTEMS) {
+for (const s of SYSTEMS.filter((s) => !['fixed', 'none'].includes(s.id))) {
   const start = catalog.indexOf(`"id": "${s.id}"`);
   assert.ok(start >= 0, `${s.id}: not in the catalog`);
   const specs = catalog.slice(start, catalog.indexOf('\n      }', catalog.indexOf('"specs"', start)));
@@ -26,7 +26,7 @@ for (const id of ['sliding-max-slim', 'tiara-twin', 'giliotina-mono', 'giliotina
 }
 
 // Every input gives a buildable layout.
-for (const s of SYSTEMS) {
+for (const s of SYSTEMS.filter((s) => s.id !== 'none')) {
   for (const width of [0, 500, 1000, 3333, 5000, 7800, 10000, 99999]) {
     for (const opening of ['left', 'center', 'right']) {
       const c = normalize({ system: s.id, width, height: 9999, sashes: 99, opening });
@@ -37,4 +37,15 @@ for (const s of SYSTEMS) {
   }
 }
 assert.equal(normalize({ system: 'sliding-slim', width: 6000, opening: 'left' }).opening, 'center');
+// L shape: 5 × 2.5 sliding front + 3 × 2.5 folding side = 157 265 + (66 450 + 19 935).
+const wall = (system, width) => ({ system, width, opening: 'left' });
+const walls = { front: wall('sliding-next', 5000), left: wall('tiara-max', 3000), right: wall('none', 3000), back: wall('fixed', 3000) };
+const l = project({ shape: 'left', height: 2500, installation: true, walls }, rates);
+assert.deepEqual([l.priced, l.totalUah, l.areaM2], [true, 243650, 20]);
+assert.equal(project({ shape: 'right', height: 2500, installation: true, walls }, rates).totalUah, 157265, 'open wall costs nothing');
+assert.equal(project({ shape: 'box', height: 2500, installation: true, walls }, rates).priced, false, 'fixed wall has no tariff');
+assert.equal(project({ shape: 'left', height: 3000, installation: true, walls }, rates).height, 3000);
+assert.equal(project({ shape: 'straight', height: 9000, installation: true, walls }, rates).height, 3000);
+const u = project({ shape: 'box', height: 2500, installation: true, walls }, rates).walls;
+assert.deepEqual(u.map((w) => w.width), [5000, 3000, 3000, 5000], 'opposite walls share a length');
 console.log('OK: glazing configurator (catalog limits, prices, layouts).');
