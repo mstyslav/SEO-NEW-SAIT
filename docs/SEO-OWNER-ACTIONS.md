@@ -91,3 +91,4 @@ Open owner actions:
 5. Give the tariff for fixed glazing (shown as "price on request") and confirm that shaped layouts (L, U, 4 walls) are priced as the sum of wall areas, with no corner or post surcharge (roof, posts and corner profiles are not included).
 6. Decide how much price to show publicly (owner idea 2026-12-25: keep competitors from using it). Today the rates are in the page code, in other pages' "from" price blocks and in this public repository, so hiding only the configurator total would not protect them.
 - Configurator fixators (2026-12-25): sold as a set of one short and one long per opening. Confirm for opening from the centre (3+3, 5+5), where both end sashes are drawn on the same track.
+- Configurator colour (2026-12-25): in SLIDING SLIM and SMART silver is standard and anthracite costs extra. Give the surcharge per m2 (now shown as price to be confirmed).

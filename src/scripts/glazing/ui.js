@@ -1,5 +1,5 @@
 /** Wires the controls of GlazingConfigurator.astro to the model, the drawing and the 3D scene. */
-import { project, getSystem, SHAPES, ENVIRONMENTS } from './model.js';
+import { project, getSystem, SHAPES, ENVIRONMENTS, standardColor, isStandardColor } from './model.js';
 import { drawingSvg } from './drawing.js';
 import { encodeShort, decode, decodeShort } from './link.js';
 
@@ -48,6 +48,9 @@ function init(root) {
   // Short form for links from system pages: ?s=sliding-slim
   if (query.get('s')) state.walls.front.system = query.get('s');
 
+  // Until the visitor picks a colour (or arrives with a saved project) it follows the system's standard.
+  let colorPicked = Boolean(saved) || query.has('c');
+  const colorName = (value) => `${T.colors[value]}${isStandardColor(value, result.walls, rates.finishes) ? ` (${T.standard})` : ''}`;
   let edit = 'front';
   const systemOptions = [...$('[data-system]').options];
   let result;
@@ -75,7 +78,7 @@ function init(root) {
     `${T.shapeLabel}: ${T.shapes[state.shape]} (${T.envs[state.env]})`,
     ...result.walls.map((w) => `${T.wallNames[w.id]}: ${wallLine(w)}`),
     `${T.glass}: ${T.glasses[state.glass]}`,
-    `${T.color}: ${T.colors[state.color]}`,
+    `${T.color}: ${colorName(state.color)}`,
     `${T.handle}: ${T.handles[state.handle]}`,
     ...(result.walls.some((w) => w.type === 'sliding')
       ? ['lock', 'stopper', 'overlap', 'seal', 'jamb'].map((key) => `${T.hw[key]}: ${T.hwValues[key][state[key]]}`)
@@ -88,7 +91,7 @@ function init(root) {
     .join('');
 
   const hardwareName = (item) => (item.area
-    ? `${T.finish[item.option]}: ${(item.option === 'glass' ? T.glasses : T.colors)[item.value]} · ${item.area.toFixed(2)} m²`
+    ? `${item.value === '7016' ? T.finish.anodized : T.finish[item.option]}: ${(item.option === 'glass' ? T.glasses : T.colors)[item.value]} · ${item.area.toFixed(2)} m²`
     : `${T.hw[item.option]}: ${T.hwValues[item.option]?.[item.value] ?? T.handles[item.value]} × ${item.count}`);
   const hardwareRows = () => [
     ...result.hardware.items.map((item) => [hardwareName(item), money(item.uah)]),
@@ -100,6 +103,7 @@ function init(root) {
     if (!SHAPES[state.shape].includes(edit)) edit = 'front';
     // Installation is always calculated, so its price can be shown next to the checkbox;
     // it joins the total only when the visitor ticks it.
+    if (!colorPicked) state.color = standardColor(SHAPES[state.shape].map((id) => state.walls[id]), rates.finishes);
     result = project({ ...state, installation: true }, rates);
     state.height = result.height;
     for (const w of result.walls) {
@@ -177,8 +181,10 @@ function init(root) {
     $('[data-notes]').hidden = !notes.length;
     $('[data-notes]').textContent = notes.map((n) => T.notes[n]).join(' ');
     for (const [option, names] of [['glass', T.glasses], ['color', T.colors]]) {
-      const usd = rates.finishes[option][state[option]] ?? 0;
-      $(`[data-current="${option}"]`).textContent = `${names[state[option]]}${usd ? ` · + ${Math.round(usd * rates.usdRateUah).toLocaleString('uk-UA')} ${T.perM2}` : ''}`;
+      const name = option === 'color' ? colorName(state.color) : names[state.glass];
+      const own = result.walls.map((x) => rates.finishes.bySystem?.[x.system]?.[option]).find((table) => table && state[option] in table);
+      const usd = own ? own[state[option]] : rates.finishes[option][state[option]] ?? 0;
+      $(`[data-current="${option}"]`).textContent = `${name}${usd === null ? ` · ${T.hwAsk}` : usd ? ` · + ${Math.round(usd * rates.usdRateUah).toLocaleString('uk-UA')} ${T.perM2}` : ''}`;
     }
 
     const sum = state.installation ? result.totalUah : result.goodsUah;
@@ -238,7 +244,10 @@ function init(root) {
     }
     else if (d.set === 'type') target.system = lastSystem[d.value];
     else if (d.set === 'opening') target.opening = d.value;
-    else if (d.set) state[d.set] = d.value;
+    else if (d.set) {
+      state[d.set] = d.value;
+      if (d.set === 'color') colorPicked = true;
+    }
     else if (d.wall) edit = d.wall;
     else if (d.count) {
       const { sashes, options } = current();
@@ -453,11 +462,11 @@ function init(root) {
       row(O.general, [`${T.product_name}, ${T.shapes[state.shape].toLowerCase()} (${T.envs[state.env]})`,
         ...walls.map((w) => `${result.walls.length > 1 ? `${T.wallNames[w.id]}: ` : ''}${wallLine(w)} · ${w.price.areaM2.toFixed(2)} m²`)].join('<br>')),
       row(O.material, O.materialValue),
-      row(O.colour, T.colors[state.color]),
+      row(O.colour, colorName(state.color)),
       row(O.filling, filling),
       row(O.matting, state.glass === 'satin' ? O.matted : O.noMatting),
       row(O.coating, O.noCoating),
-      row(O.framing, `${O.profile}, ${T.colors[state.color]}`),
+      row(O.framing, `${O.profile}, ${colorName(state.color)}`),
       row(O.extras, extras),
       row(O.cost, result.priced ? both(result.productUah) : T.request),
       ...result.hardware.items.map((item) => row(hardwareName(item), both(item.uah))),

@@ -211,17 +211,39 @@ export function hardware(walls, state, table, usdRateUah) {
  */
 export const fixatorSides = (opening) => (opening === 'right' ? { short: 'right', long: 'left' } : { short: 'left', long: 'right' });
 
+/** Walls whose system has its own colour rules (SLIM, SMART): there silver is the only standard colour. */
+const silverOnly = (walls, table) => walls.some((w) => table?.bySystem?.[w.system]?.color);
+
+/** The colour a new project starts with, and whether a colour is part of the basic set. */
+export const standardColor = (walls, table) => (silverOnly(walls, table) ? 'anodized' : '7016');
+export const isStandardColor = (color, walls, table) => color === 'anodized' || (color === '7016' && !silverOnly(walls, table));
+
 /**
  * Glass and profile surcharges per m² (src/pricing/configs/glazing-finishes.json), for the walls
- * that have a price at all.
+ * that have a price at all. A surcharge without an amount yet is returned as pending.
  */
 export function finishes(walls, state, table, usdRateUah) {
-  const area = walls.filter((w) => w.type !== 'none' && w.price.priced).reduce((sum, w) => sum + w.price.areaM2, 0);
-  return ['glass', 'color'].flatMap((option) => {
+  const built = walls.filter((w) => w.type !== 'none' && w.price.priced);
+  const items = [];
+  const pending = [];
+  for (const option of ['glass', 'color']) {
     const value = state[option];
-    const usd = table?.[option]?.[value] ?? 0;
-    return usd && area ? [{ option, value, area, uah: Math.round(area * usd * usdRateUah) }] : [];
-  });
+    let area = 0;
+    let usdSum = 0;
+    let open = 0;
+    for (const w of built) {
+      const own = table?.bySystem?.[w.system]?.[option];
+      const usd = own && value in own ? own[value] : table?.[option]?.[value] ?? 0;
+      if (usd === null) open += w.price.areaM2;
+      else if (usd) {
+        area += w.price.areaM2;
+        usdSum += w.price.areaM2 * usd;
+      }
+    }
+    if (area) items.push({ option, value, area, uah: Math.round(usdSum * usdRateUah) });
+    if (open) pending.push({ option, value, area: open });
+  }
+  return { items, pending };
 }
 
 /**
@@ -242,7 +264,11 @@ export function project(state, rates) {
   const sum = (key) => walls.reduce((total, w) => total + (w.price[key] ?? 0), 0);
   const chosen = hardware(walls, state, rates.hardware, rates.usdRateUah);
   const surcharges = finishes(walls, state, rates.finishes, rates.usdRateUah);
-  const extras = { items: [...surcharges, ...chosen.items], pending: chosen.pending, uah: chosen.uah + surcharges.reduce((n, item) => n + item.uah, 0) };
+  const extras = {
+    items: [...surcharges.items, ...chosen.items],
+    pending: [...surcharges.pending, ...chosen.pending],
+    uah: chosen.uah + surcharges.items.reduce((n, item) => n + item.uah, 0)
+  };
   return {
     height,
     walls,

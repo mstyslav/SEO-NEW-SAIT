@@ -1,7 +1,7 @@
 // Frameless glazing configurator: limits match the catalog, price matches the site's formula.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { SYSTEMS, normalize, price, getSystem, project } from '../src/scripts/glazing/model.js';
+import { SYSTEMS, normalize, price, getSystem, project, standardColor } from '../src/scripts/glazing/model.js';
 
 const catalog = fs.readFileSync('src/data/frameless-catalog.ts', 'utf8');
 // momentum / atrium are not in the site catalog yet (limits wait for the owner's confirmation).
@@ -114,6 +114,17 @@ assert.equal(dressed('satin', 'anodized').goodsUah, 124040 + Math.round(12.5 * 2
 
 // Links sent when the fixator was chosen as short or long open with the set.
 for (const code of ['si-2500-sn5000x6c-y1', 'si-2500-sn5000x6c-y2']) assert.equal(decode(code).stopper, 'set');
+
+// SLIM and SMART: silver is the standard, anthracite costs extra (amount still to be given); elsewhere both are standard.
+const inSystem = (system, color) => project({ ...full, lock: 'none', glass: 'clear', color, walls: { front: wall(system, 5000) } }, { ...rates, finishes: finishTable });
+for (const system of ['sliding-slim', 'sliding-smart']) {
+  assert.equal(standardColor([{ system }], finishTable), 'anodized');
+  assert.deepEqual(inSystem(system, '7016').hardware.pending.map((p) => [p.option, p.value]), [['color', '7016']], system);
+  assert.equal(inSystem(system, 'anodized').hardware.pending.length, 0, system);
+  assert.equal(inSystem(system, '7016').goodsUah, inSystem(system, 'anodized').goodsUah, 'no invented price');
+}
+assert.equal(standardColor([{ system: 'sliding-next' }], finishTable), '7016');
+assert.equal(inSystem('sliding-next', '7016').hardware.pending.length, 0);
 
 // Short address: every project survives the round trip, and a plain one is at most 10 characters.
 const { encodeShort, decodeShort } = await import('../src/scripts/glazing/link.js');
