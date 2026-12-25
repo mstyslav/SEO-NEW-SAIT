@@ -86,7 +86,9 @@ function init(root) {
     .map((w) => `<figure>${result.walls.length > 1 ? `<figcaption>${T.wallNames[w.id]}</figcaption>` : ''}${drawingSvg({ ...w, height: result.height }, T.types.none)}</figure>`)
     .join('');
 
-  const hardwareName = (item) => `${T.hw[item.option]}: ${T.hwValues[item.option]?.[item.value] ?? T.handles[item.value]} × ${item.count}`;
+  const hardwareName = (item) => (item.area
+    ? `${T.finish[item.option]}: ${(item.option === 'glass' ? T.glasses : T.colors)[item.value]} · ${item.area.toFixed(2)} m²`
+    : `${T.hw[item.option]}: ${T.hwValues[item.option]?.[item.value] ?? T.handles[item.value]} × ${item.count}`);
   const hardwareRows = () => [
     ...result.hardware.items.map((item) => [hardwareName(item), money(item.uah)]),
     ...result.hardware.pending.map((item) => [hardwareName(item), T.hwAsk])
@@ -170,8 +172,10 @@ function init(root) {
     const notes = [...new Set(result.walls.flatMap((x) => x.notes))];
     $('[data-notes]').hidden = !notes.length;
     $('[data-notes]').textContent = notes.map((n) => T.notes[n]).join(' ');
-    $('[data-current="glass"]').textContent = T.glasses[state.glass];
-    $('[data-current="color"]').textContent = T.colors[state.color];
+    for (const [option, names] of [['glass', T.glasses], ['color', T.colors]]) {
+      const usd = rates.finishes[option][state[option]] ?? 0;
+      $(`[data-current="${option}"]`).textContent = `${names[state[option]]}${usd ? ` · + ${Math.round(usd * rates.usdRateUah).toLocaleString('uk-UA')} ${T.perM2}` : ''}`;
+    }
 
     const sum = state.installation ? result.totalUah : result.goodsUah;
     const note = [state.installation ? T.withExtra : T.excluded, result.hardware.pending.length ? T.hwPending : ''].filter(Boolean).join('; ');
@@ -418,7 +422,10 @@ function init(root) {
     sheet.setAttribute('aria-label', T.printTitle);
     const today = new Date();
     const date = today.toLocaleDateString('uk-UA');
-    const number = `КП-${date.split('.').reverse().join('')}-${String(today.getTime()).slice(-4)}`;
+    // d-MM-yy-NN as in the CRM offers. The CRM counter is not reachable from the public site, so
+    // the tail is the time of day (four digits, never equal to a CRM number).
+    const two = (n) => String(n).padStart(2, '0');
+    const number = `${today.getDate()}-${two(today.getMonth() + 1)}-${two(today.getFullYear() % 100)}-${two(today.getHours())}${two(today.getMinutes())}`;
     // Dollars are shown for reference next to hryvnias, installation at its own rate.
     const both = (uah, rate = rates.usdRateUah) => `${Math.round(uah / rate).toLocaleString('uk-UA')} $ · ${money(uah)}`;
     const row = (a, b) => `<tr><th>${a}</th><td>${b}</td></tr>`;
@@ -477,8 +484,9 @@ function init(root) {
     }
     const render = scene ? `<img class="gz-offer-render" alt="${T.persp}" src="${scene.snapshot('angle')}">` : '';
     const list = (items) => `<ul>${items.map((t) => `<li>${t}</li>`).join('')}</ul>`;
+    const paid = (who) => `<p class="gz-offer-line"><span>${who}</span><i>${O.signDate}</i><i>${O.signName}</i><i>${O.signSign}</i></p>`;
     const signature = (who) => `<p class="gz-offer-line"><span>${who}</span><i>${O.date}</i><i>${O.name}</i><i>${O.signature}</i></p>`;
-    const page = (body) => `<section class="gz-offer-page"><img class="gz-offer-bg" src="/images/offer-letterhead.jpg" alt=""><div class="gz-offer-body"><div class="gz-offer-fit">${body}</div></div></section>`;
+    const page = (body, kind = '') => `<section class="gz-offer-page ${kind}"><img class="gz-offer-bg" src="/images/offer-letterhead.jpg" alt=""><div class="gz-offer-body"><div class="gz-offer-fit">${body}</div></div></section>`;
 
     sheet.innerHTML = `
       <div class="gz-offer-tools"><button type="button" class="button button--mint" data-offer-print>${T.pdf}</button>
@@ -486,7 +494,7 @@ function init(root) {
       ${page(`
         <h1>${O.title}</h1>
         <p class="gz-offer-name">${T.product_name} — ${[...new Set(walls.map(systemName))].join(', ')}</p>
-        <p class="gz-offer-number">${O.calculation} № ${number} · ${date}</p>
+        <p class="gz-offer-number">${O.calculation} № ${number}</p>
         <div class="gz-offer-client"><span>${T.client}:</span><span>${T.object}:</span></div>
         <table class="gz-offer-kp">${rows.join('')}<tr class="gz-offer-total"><th>${O.total}<small>${state.installation ? T.withExtra : T.excluded}</small></th><td>${total}</td></tr></table>
         <p class="gz-offer-valid">${O.valid}</p>
@@ -503,19 +511,19 @@ function init(root) {
         <h2>${T.nodesTitle}</h2><div class="gz-offer-nodes">${joints}</div><p class="gz-offer-small">${T.nodesNote}</p>
       `) : ''}
       ${page(`
-        <h3>${O.noteTitle}</h3>${list(O.notes)}
-        <h3>${O.paymentTitle}</h3>${list(O.payment)}
-        <h3>${O.includesTitle}</h3>${list([...O.includes.slice(0, 4), ...(state.installation ? O.includesInstall : []), ...O.includes.slice(4)])}
-        <h3>${O.excludesTitle}</h3>${list([...O.excludes, ...(state.installation ? [] : [O.excludesInstall]), O.excludesDelivery])}
-        <h3>${O.termTitle}</h3>${list([O.term])}
-        <p class="gz-offer-supplier">${O.supplier}: </p>
+        <h3>${O.noteTitle}:</h3>${list(O.notes)}
+        <h3>${O.paymentTitle}:</h3>${list(O.payment)}
+        <h3>${O.includesTitle}:</h3>${list([...O.includes.slice(0, 4), ...(state.installation ? O.includesInstall : []), ...O.includes.slice(4)])}
+        <h3>${O.excludesTitle}:</h3>${list([...O.excludes, ...(state.installation ? [] : [O.excludesInstall]), O.excludesDelivery])}
+        <h3>${O.termTitle}:</h3>${list([O.term])}
+        <h3>${O.supplier}:</h3><p>&nbsp;</p><p>&nbsp;</p><p>&nbsp;</p>
         <p class="gz-offer-agreed">${O.advance} № ${number} ${O.amount}: ______________________</p>
-        ${signature(O.paid)}${signature(O.received)}
+        ${paid(O.paid)}${paid(O.received)}
         <p class="gz-offer-agreed">${O.balance} № ${number} ${O.amount}: ______________________</p>
         <p class="gz-offer-agreed">${O.accepted}</p>
-        ${signature(O.paid)}${signature(O.received)}
+        ${paid(O.paid)}${paid(O.received)}
         <div class="gz-offer-small">${O.footnotes.map((t) => `<p>${t}</p>`).join('')}<p>${T.printLink}: <a href="${shareUrl()}">${shareUrl()}</a></p></div>
-      `)}`;
+      `, 'is-blank')}`;
     sheet.style.setProperty('--z', String(Math.min(1, (window.innerWidth - 12) / 794)));
     document.body.appendChild(sheet);
     document.body.classList.add('gz-offer-open');
@@ -529,7 +537,10 @@ function init(root) {
     // Every page is one A4 sheet: a longer one (several walls) is scaled to fit.
     for (const fit of sheet.querySelectorAll('.gz-offer-fit')) {
       const room = fit.parentElement.clientHeight;
-      if (fit.scrollHeight > room) fit.style.zoom = String(Math.max(0.55, room / fit.scrollHeight - 0.01));
+      if (fit.scrollHeight <= room) continue;
+      const scale = Math.max(0.55, room / fit.scrollHeight - 0.01);
+      fit.style.width = `${100 / scale}%`;
+      fit.style.transform = `scale(${scale})`;
     }
     sheet.scrollTop = 0;
   };

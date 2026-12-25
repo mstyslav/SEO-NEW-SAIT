@@ -198,6 +198,19 @@ export function hardware(walls, state, table, usdRateUah) {
 }
 
 /**
+ * Glass and profile surcharges per m² (src/pricing/configs/glazing-finishes.json), for the walls
+ * that have a price at all.
+ */
+export function finishes(walls, state, table, usdRateUah) {
+  const area = walls.filter((w) => w.type !== 'none' && w.price.priced).reduce((sum, w) => sum + w.price.areaM2, 0);
+  return ['glass', 'color'].flatMap((option) => {
+    const value = state[option];
+    const usd = table?.[option]?.[value] ?? 0;
+    return usd && area ? [{ option, value, area, uah: Math.round(area * usd * usdRateUah) }] : [];
+  });
+}
+
+/**
  * Whole project: every wall of the shape, sharing one height (the lowest system limit wins).
  * `state.walls[id]` = { system, width, sashes, opening }.
  */
@@ -213,7 +226,9 @@ export function project(state, rates) {
   });
   const priced = walls.every((w) => w.price.priced);
   const sum = (key) => walls.reduce((total, w) => total + (w.price[key] ?? 0), 0);
-  const extras = hardware(walls, state, rates.hardware, rates.usdRateUah);
+  const chosen = hardware(walls, state, rates.hardware, rates.usdRateUah);
+  const surcharges = finishes(walls, state, rates.finishes, rates.usdRateUah);
+  const extras = { items: [...surcharges, ...chosen.items], pending: chosen.pending, uah: chosen.uah + surcharges.reduce((n, item) => n + item.uah, 0) };
   return {
     height,
     walls,

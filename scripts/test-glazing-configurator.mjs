@@ -106,6 +106,13 @@ const priced = { stopper: { per: 'sash', usd: { none: 0, long: 10 } }, lock: { p
 assert.equal(hardware(slide, { stopper: 'long', lock: 'key' }, priced, 44.3).uah, Math.round(6 * 10 * 44.3) + Math.round(2 * 25 * 44.3));
 const full = { shape: 'straight', height: 2500, installation: false, lock: 'key', stopper: 'none', walls: { front: wall('sliding-next', 5000) } };
 assert.equal(project(full, { ...rates, hardware: priced }).goodsUah, 124040 + Math.round(25 * 44.3));
+// Glass and painted profile: surcharges per m² of the priced walls, over the standard set.
+const finishTable = JSON.parse(fs.readFileSync('src/pricing/configs/glazing-finishes.json', 'utf8'));
+const dressed = (glass, color) => project({ ...full, lock: 'none', glass, color }, { ...rates, finishes: finishTable });
+assert.equal(dressed('clear', '7016').goodsUah, 124040, 'standard set adds nothing');
+assert.equal(dressed('bronze', '9005').goodsUah, 124040 + Math.round(12.5 * 60 * 44.3) + Math.round(12.5 * 25 * 44.3));
+assert.equal(dressed('satin', 'anodized').goodsUah, 124040 + Math.round(12.5 * 25 * 44.3));
+
 // Short address: every project survives the round trip, and a plain one is at most 10 characters.
 const { encodeShort, decodeShort } = await import('../src/scripts/glazing/link.js');
 const plain = { shape: 'straight', env: 'terrace', installation: false, height: 2500, glass: 'clear', color: '7016', handle: 'knob', lock: 'none', stopper: 'none', overlap: '13', seal: 'one', jamb: 'felt', walls: { front: { system: 'sliding-next', width: 5000, sashes: 6, opening: 'center' } } };

@@ -1,0 +1,5 @@
+{
+  "_comment": "Surcharges in USD per m2 of the construction, over the base price (10 mm clear tempered glass, standard anodised profile). Source: the company CRM price lists, 2026-12-25: painted profile (RAL) 25; glass matting 25; bronze / graphite 60 (the tinted glass surcharge of the shower calculator; the frameless list has none of its own).",
+  "glass": { "clear": 0, "graphite": 60, "bronze": 60, "satin": 25 },
+  "color": { "7016": 0, "anodized": 0, "9005": 25, "9016": 25 }
+}
