@@ -26,6 +26,9 @@ function readRules(file) {
   return fs.existsSync(p) ? fs.readFileSync(p, 'utf8').split('\n') : [];
 }
 
+// Short project links of the configurator, answered by the Worker in production.
+const PROJECT = /^((?:\/ru)?\/bezramne-configurator\/)[0-9A-Za-z]{6,60}\/?$/;
+
 const redirects = new Map();
 for (const line of readRules('_redirects')) {
   const t = line.trim();
@@ -67,6 +70,8 @@ http.createServer((req, res) => {
   let pathname = decodeURIComponent(url.pathname);
   const r = redirects.get(pathname);
   if (r) { res.writeHead(r.status, { Location: r.to + url.search }); return res.end(); }
+  const project = PROJECT.exec(pathname);
+  if (project) return send(req, res, 200, path.join(root, project[1], 'index.html'), pathname);
   let file = path.join(root, pathname);
   if (!file.startsWith(root)) { res.writeHead(403); return res.end(); }
   if (fs.existsSync(file) && fs.statSync(file).isDirectory()) {

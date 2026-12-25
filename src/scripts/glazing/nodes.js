@@ -277,7 +277,7 @@ export function createNodes(host, palette) {
       invalidate();
     },
     /** JPEG of a node taken apart, for the commercial offer. */
-    snapshot(name, options) {
+    snapshot(name, options, spread = 0.6, { labels = true, closer = 1 } = {}) {
       const size = [renderer.domElement.width, renderer.domElement.height];
       const ratio = renderer.getPixelRatio();
       renderer.setPixelRatio(1);
@@ -285,10 +285,13 @@ export function createNodes(host, palette) {
       camera.aspect = 900 / 560;
       camera.updateProjectionMatrix();
       const keys = show(name, options);
-      amount = goal = 0.6;
+      amount = goal = spread;
       camera.position.sub(controls.target).multiplyScalar(1.18).add(controls.target);
+      camera.position.sub(controls.target).multiplyScalar(closer).add(controls.target);
       place();
+      current.parts.forEach((part) => { part.badge.visible = labels; });
       renderer.render(scene, camera);
+      current.parts.forEach((part) => { part.badge.visible = true; });
       const image = renderer.domElement.toDataURL('image/jpeg', 0.9);
       amount = goal = 0;
       renderer.setPixelRatio(ratio);

@@ -15,12 +15,12 @@ const sys = (id, name, type, maxSash, maxHeight, glassMm, priced = true) =>
 // `unlisted`: not offered in the list (owner 2026-12-25: folding = MOMENTUM and ATRIUM only), still
 // opens from links of the system pages and from projects already shared.
 export const SYSTEMS = [
-  sys('sliding-slim', 'SLIDING SLIM', 'sliding', 900, 3000, '8 / 10'),
-  sys('sliding-smart', 'SLIDING SMART', 'sliding', 1200, 3000, '8 / 10'),
-  sys('sliding-track', 'SLIDING TRACK', 'sliding', 1300, 3000, '8 / 10'),
-  sys('sliding-next', 'SLIDING NEXT', 'sliding', 1100, 3000, '10'),
-  sys('sliding-next-flat', 'SLIDING NEXT FLAT', 'sliding', 1100, 3000, '10'),
-  sys('sliding-next-all-glass', 'SLIDING NEXT ALL GLASS', 'sliding', 1100, 3000, '10'),
+  sys('sliding-slim', 'SLIDING SLIM', 'sliding', 900, 3000, '10'),
+  sys('sliding-smart', 'SLIDING SMART', 'sliding', 1200, 3000, '10'),
+  sys('sliding-track', 'SLIDING TRACK', 'sliding', 1300, 3000, '10'),
+  sys('sliding-next', 'SLIDING NEXT', 'sliding', 1200, 3000, '10'),
+  sys('sliding-next-flat', 'SLIDING NEXT FLAT', 'sliding', 1200, 3000, '10'),
+  sys('sliding-next-all-glass', 'SLIDING NEXT ALL GLASS', 'sliding', 1200, 3000, '10'),
   sys('sliding-max-slim', 'SLIDING MAX SLIM', 'sliding', 1300, 3000, '20', false),
   { ...sys('tiara-max', 'TIARA MAX', 'folding', 650, 3000, '10'), unlisted: true },
   { ...sys('tiara-max-slim', 'TIARA MAX SLIM', 'folding', 650, 2700, '10'), unlisted: true },
@@ -55,11 +55,13 @@ export const LIMITS = { minWidth: 1000, maxWidth: 10000, minHeight: 1000 };
 /** Narrowest sash the configurator offers, mm. */
 const MIN_SASH = 400;
 /**
- * Sliding systems (owner rule 2026-12-25): 3 or 5 sashes parking to one side, 6 or 10 opening
- * from the centre (3+3, 5+5), and no other count. A sash is never wider than 1100 mm.
+ * Sliding systems (owner rule 2026-12-25): a sash is 600–1200 mm wide (less where the system's
+ * own limit is lower) and the visitor picks the count: 2–5 to one side, or an even 4–10 opening
+ * from the centre. Five tracks at most.
  */
-const SLIDING_SASHES = { side: [3, 5], center: [6, 10] };
-const SLIDING_MAX_LEAF = 1100;
+const SLIDING_SASHES = { side: [2, 3, 4, 5], center: [4, 6, 8, 10] };
+const SLIDING_MIN_LEAF = 600;
+const SLIDING_MAX_LEAF = 1200;
 const MAX_SASHES = 16;
 
 export const getSystem = (id) => SYSTEMS.find((s) => s.id === id) ?? SYSTEMS.find((s) => s.id === 'sliding-next');
@@ -78,7 +80,7 @@ export function normalize(input) {
   const rules = system.layout;
   const width = rules
     ? clamp(rawW, rules.minWidth, Math.min(LIMITS.maxWidth, leaf * Math.max(rules.side, rules.center)))
-    : clamp(rawW, LIMITS.minWidth, widest);
+    : clamp(rawW, system.type === 'sliding' ? 2 * SLIDING_MIN_LEAF : LIMITS.minWidth, widest);
   const height = clamp(rawH, LIMITS.minHeight, system.maxHeight);
   if (width !== rawW) notes.push('width');
   if (height !== rawH) notes.push('height');
@@ -88,6 +90,7 @@ export function normalize(input) {
   let maxSashes;
   let sashes;
   let options = null;
+  let layouts = null;
   let openings = OPENINGS;
 
   if (system.type === 'none') {
@@ -100,8 +103,7 @@ export function normalize(input) {
     opening = 'center';
     minSashes = maxSashes = sashes = modules;
   } else if (system.type === 'sliding') {
-    // The smallest count is always possible on a narrow opening; larger ones need 400 mm per sash.
-    const fits = (list) => list.filter((n) => width / n <= leaf && (n === 3 || width / n >= MIN_SASH));
+    const fits = (list) => list.filter((n) => width / n <= leaf && width / n >= SLIDING_MIN_LEAF);
     const side = fits(SLIDING_SASHES.side);
     const center = fits(SLIDING_SASHES.center);
     openings = OPENINGS.filter((o) => (o === 'center' ? center : side).length);
@@ -109,8 +111,11 @@ export function normalize(input) {
       notes.push(opening === 'center' ? 'side' : 'center');
       opening = openings[0];
     }
+    layouts = { side, center };
     options = opening === 'center' ? center : side;
-    const wanted = toInt(input.sashes, options[0]);
+    // Without a choice: three or five tracks, the usual builds.
+    const usual = options.find((n) => (opening === 'center' ? [6, 10] : [3, 5]).includes(n)) ?? options[0];
+    const wanted = toInt(input.sashes, usual);
     sashes = options.find((n) => n >= wanted) ?? options.at(-1);
     [minSashes, maxSashes] = [options[0], options.at(-1)];
   } else if (rules) {
@@ -146,6 +151,7 @@ export function normalize(input) {
     minSashes,
     maxSashes,
     options,
+    layouts,
     openings,
     sashWidth: sashes ? Math.round(width / sashes) : 0,
     opening,

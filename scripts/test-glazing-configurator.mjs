@@ -11,6 +11,8 @@ for (const s of SYSTEMS.filter((s) => !['fixed', 'none', 'momentum', 'atrium'].i
   const specs = catalog.slice(start, catalog.indexOf('\n      }', catalog.indexOf('"specs"', start)));
   const spec = (label) => specs.match(new RegExp(`"${label}",\\s*"до ([\\d ]+) мм`))?.[1].replace(/\s/g, '');
   assert.equal(String(s.maxHeight), spec('Висота конструкції'), `${s.id}: max height`);
+  // Owner 2026-12-25: sliding sashes up to 1200 mm; the NEXT pages of the catalog still say 1100.
+  if (s.id.startsWith('sliding-next')) { assert.equal(s.maxSash, 1200, s.id); continue; }
   assert.equal(String(s.maxSash), spec(s.type === 'guillotine' ? 'Ширина конструкції' : 'Ширина стулки'), `${s.id}: max width`);
 }
 
@@ -61,21 +63,22 @@ for (const s of SYSTEMS) {
 const gt = (width, sashes) => ({ system: 'giliotina-twin', width, sashes, opening: 'left' });
 assert.equal(encode({ shape: 'u', env: 'terrace', installation: true, height: 2500, glass: 'clear', color: '7016', handle: 'knob', lock: 'none', stopper: 'none', overlap: '13', seal: 'one', jamb: 'felt', walls: { front: gt(5000, 2), left: gt(3000, 1), right: gt(3000, 1) } }), 'um-2500-gt5000x2-gt3000x1-gt3000x1');
 for (const bad of ['', 'x', 'u-2500', 's-2500-zz1x1', 's-abc-sn5000x5']) assert.equal(decode(bad), null, `bad link ${bad}`);
-// Sliding layouts: 3 / 5 to one side, 6 / 10 from the centre, sash never wider than 1100 mm.
+// Sliding layouts: 2–5 to one side or an even 4–10 from the centre, sash 600–1200 mm (less for SLIM).
 for (const s of SYSTEMS.filter((s) => s.type === 'sliding')) {
   for (let width = 1000; width <= 10000; width += 100) {
     for (const opening of ['left', 'center', 'right']) {
       for (const sashes of [undefined, 2, 4, 6, 8, 16]) {
         const c = normalize({ system: s.id, width, sashes, opening });
-        assert.ok((c.opening === 'center' ? [6, 10] : [3, 5]).includes(c.sashes), `${s.id} ${width} ${opening}: ${c.sashes}`);
-        assert.ok(c.width / c.sashes <= Math.min(1100, s.maxSash), `${s.id} ${width}: leaf`);
+        assert.ok((c.opening === 'center' ? [4, 6, 8, 10] : [2, 3, 4, 5]).includes(c.sashes), `${s.id} ${width} ${opening}: ${c.sashes}`);
+        const leaf = c.width / c.sashes;
+        assert.ok(leaf >= 600 && leaf <= Math.min(1200, s.maxSash), `${s.id} ${width}: leaf ${leaf}`);
       }
     }
   }
 }
 const next = (width, opening, sashes) => { const c = normalize({ system: 'sliding-next', width, opening, sashes }); return [c.opening, c.sashes]; };
-assert.deepEqual([next(5000, 'left'), next(5500, 'left'), next(5000, 'center'), next(5600, 'left'), next(3000, 'right'), next(2000, 'center'), next(8000, 'left')],
-  [['left', 5], ['left', 5], ['center', 6], ['center', 6], ['right', 3], ['left', 3], ['center', 10]]);
+assert.deepEqual([next(5000, 'left'), next(5000, 'center'), next(3000, 'right'), next(3000, 'left', 4), next(2000, 'center'), next(8000, 'left')],
+  [['left', 5], ['center', 6], ['right', 3], ['left', 4], ['left', 3], ['center', 10]]);
 // ATRIUM and MOMENTUM: price on request, their own parking limits.
 const fold = (system, width, opening, sashes) => { const c = normalize({ system, width, opening, sashes }); return [c.width, c.opening, c.sashes, c.openings.join()]; };
 assert.deepEqual(fold('atrium', 5000, 'center'), [5000, 'left', 6, 'left,right']);
@@ -95,4 +98,24 @@ const priced = { stopper: { per: 'sash', usd: { none: 0, long: 10 } }, lock: { p
 assert.equal(hardware(slide, { stopper: 'long', lock: 'key' }, priced, 44.3).uah, Math.round(6 * 10 * 44.3) + Math.round(2 * 25 * 44.3));
 const full = { shape: 'straight', height: 2500, installation: false, lock: 'key', stopper: 'none', walls: { front: wall('sliding-next', 5000) } };
 assert.equal(project(full, { ...rates, hardware: priced }).goodsUah, 124040 + Math.round(25 * 44.3));
+// Short address: every project survives the round trip, and a plain one is at most 10 characters.
+const { encodeShort, decodeShort } = await import('../src/scripts/glazing/link.js');
+const plain = { shape: 'straight', env: 'terrace', installation: false, height: 2500, glass: 'clear', color: '7016', handle: 'knob', lock: 'none', stopper: 'none', overlap: '13', seal: 'one', jamb: 'felt', walls: { front: { system: 'sliding-next', width: 5000, sashes: 6, opening: 'center' } } };
+assert.deepEqual(decodeShort(encodeShort(plain)), plain);
+assert.ok(encodeShort(plain).length <= 10, encodeShort(plain));
+for (const system of SYSTEMS) {
+  const other = { ...plain, shape: 'box', installation: true, height: 3500, glass: 'satin', stopper: 'long', jamb: 'none', walls: Object.fromEntries(['front', 'left', 'right', 'back'].map((id) => [id, { system: system.id, width: 10000, sashes: 16, opening: 'right' }])) };
+  assert.deepEqual(decodeShort(encodeShort(other)), other, system.id);
+}
+for (const bad of ['', 'abc', 'zzzzzzzzzz', '0000000', 'index.html']) assert.equal(decodeShort(bad), null, bad);
+
+// Sliding sashes 600–1200 mm: on 5000 mm five to one side, or six and eight from the centre.
+const five = normalize({ system: 'sliding-next', width: 5000, height: 2500, sashes: 6, opening: 'center' });
+assert.deepEqual(five.layouts, { side: [5], center: [6, 8] });
+assert.equal(five.sashes, 6);
+for (let width = 1000; width <= 10000; width += 50) {
+  const c = normalize({ system: 'sliding-next', width, height: 2500 });
+  assert.ok(c.width / c.sashes >= 600 && c.width / c.sashes <= 1200, `${width}: ${c.sashes}`);
+}
+
 console.log('OK: glazing configurator (catalog limits, prices, layouts).');

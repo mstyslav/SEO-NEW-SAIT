@@ -26,6 +26,75 @@ const EXTRAS = {
 };
 const keyOf = (map, value) => Object.keys(map).find((key) => map[key] === value);
 
+/*
+ * The shortest form, used in the address itself: /bezramne-configurator/<code>.
+ * The same data packed into bits and written in base 62. Lists below are part of links already
+ * sent: append only.
+ */
+const ABC = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+const SHAPE_LIST = Object.keys(SHAPE);
+const SYSTEM_LIST = Object.keys(SYSTEM);
+const OPENING_LIST = Object.keys(OPENING);
+
+export function encodeShort(state) {
+  let n = 1n;
+  const put = (value, bits) => { n = (n << BigInt(bits)) | BigInt(value); };
+  const extras = Object.entries(EXTRAS).map(([field, [, values]]) => Math.max(0, values.indexOf(state[field])));
+  put(SHAPE_LIST.indexOf(state.shape), 3);
+  put(state.env === 'interior' ? 1 : 0, 1);
+  put(state.installation ? 1 : 0, 1);
+  put(state.height - 1000, 12);
+  for (const id of SHAPES[state.shape]) {
+    const w = state.walls[id];
+    put(SYSTEM_LIST.indexOf(w.system), 5);
+    put(Math.max(0, w.width - 1000), 14);
+    put(w.sashes, 5);
+    put(OPENING_LIST.indexOf(w.opening), 2);
+  }
+  put(extras.some(Boolean) ? 1 : 0, 1);
+  if (extras.some(Boolean)) extras.forEach((index) => put(index, 2));
+  let code = '';
+  for (; n > 0n; n /= 62n) code = ABC[Number(n % 62n)] + code;
+  return code;
+}
+
+export function decodeShort(code) {
+  if (!/^[0-9A-Za-z]{6,60}$/.test(code)) return null;
+  let n = 0n;
+  for (const char of code) n = n * 62n + BigInt(ABC.indexOf(char));
+  const bits = n.toString(2).slice(1);
+  let at = 0;
+  const take = (size) => {
+    if (at + size > bits.length) return NaN;
+    at += size;
+    return parseInt(bits.slice(at - size, at), 2);
+  };
+  const shape = SHAPE_LIST[take(3)];
+  if (!shape) return null;
+  const env = take(1) ? 'interior' : 'terrace';
+  const installation = Boolean(take(1));
+  const state = {
+    shape, env, installation, height: take(12) + 1000, walls: {},
+    ...Object.fromEntries(Object.entries(EXTRAS).map(([field, [, values]]) => [field, values[0]]))
+  };
+  for (const id of SHAPES[shape]) {
+    const system = SYSTEM_LIST[take(5)];
+    const width = take(14) + 1000;
+    const sashes = take(5);
+    const opening = OPENING_LIST[take(2)];
+    if (!system || !opening || Number.isNaN(sashes)) return null;
+    state.walls[id] = { system, width, sashes, opening };
+  }
+  if (take(1)) {
+    for (const [field, [, values]] of Object.entries(EXTRAS)) {
+      const value = values[take(2)];
+      if (!value) return null;
+      state[field] = value;
+    }
+  }
+  return at === bits.length ? state : null;
+}
+
 export function encode(state) {
   const head = SHAPE[state.shape] + (state.env === 'interior' ? 'i' : '') + (state.installation ? 'm' : '');
   const walls = SHAPES[state.shape].map((id) => {

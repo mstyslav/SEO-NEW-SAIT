@@ -61,8 +61,11 @@ const T = {
     formTitle: 'Надіслати заявку з цим проєктом', formText: 'Отримаєте пропозицію з обраною конфігурацією. Заміри та попередній розрахунок — без зобов’язань.',
     name: 'Ім’я', phone: 'Телефон', city: 'Місто', comment: 'Коментар', sizesOwn: 'Це мої точні розміри', sizesMeasure: 'Потрібен замір / розміри приблизні',
     consent: 'Погоджуюсь із', policy: 'політикою конфіденційності', send: 'Надіслати заявку',
-    printTitle: 'Комерційна пропозиція (попередня)', printDate: 'Дата', printLink: 'Посилання на проєкт', front: 'Вигляд зсередини', persp: 'Перспектива', drawing: 'Креслення (вигляд з вулиці)', product_name: 'Безрамне скління', hwTitle: 'Фурнітура розсувної системи', hwNote: 'Колір ручки збігається з кольором профілю.', hwAsk: 'ціну уточнимо', hwPending: 'вибрана фурнітура рахується окремо',
-    hw: { handle: 'Ручка', lock: 'Замок', stopper: 'Фіксатор стулки', overlap: 'Перехлест скла', seal: 'Між стулками', jamb: 'Боковий профіль' },
+    printTitle: 'Комерційна пропозиція (попередня)', printDate: 'Дата', printLink: 'Посилання на проєкт', front: 'Вигляд зсередини', persp: 'Перспектива', drawing: 'Креслення (вигляд з вулиці)', product_name: 'Безрамне скління', layoutGroups: { side: 'В один бік', center: 'Від центру (ліворуч і праворуч)' }, hwIncluded: 'входить у вартість', choose: 'Вибрати', chosen: 'Вибрано', about: 'Детальніше',
+    hwInfo: { handle: { knob: 'Компактна кругла кнопка через отвір у склі. Базова комплектація.', knob45: 'Більша кнопка: зручніше братися, особливо за широкі та важкі стулки.', bar: 'Вертикальна ручка-скоба з найзручнішим хватом. Виступає над склом, тому сумісність із сусідньою стулкою підтверджуємо після заміру.', none: 'Без ручки на склі: стулку зсувають за край або профіль.' }, stopper: { none: 'Стулка тримається в напрямних без додаткової фіксації.', short: 'Короткий шпінгалет біля низу стулки: фіксує її в гнізді порога. Щоб користуватися, треба нахилитися.', long: 'Подовжений шпінгалет: важіль вище, тому зручніше відкривати й закривати без глибокого нахилу.' }, lock: { none: 'Без замка.', latch: 'Клямка: замикає стулку зсередини без ключа.', key: 'Замок із ключем: захист від відкривання сторонніми та дітьми.' } },
+    offer: { title: 'Комерційна пропозиція на світлопрозорі конструкції із скла', calculation: 'Розрахунок вартості конструкції', general: 'Загальна інформація', construction: 'Конструкція', material: 'Матеріал', materialValue: 'Алюміній, загартоване скло', colour: 'Колір фурнітури', filling: 'Наповнення', toughened: 'Скло гартоване, товщина', unit: 'Склопакет', framing: 'Обрамлення', profile: 'Алюмінієвий профіль', extras: 'Додаткові елементи', cost: 'Вартість конструкції', notIncluded: 'не входить у вартість', approx: 'орієнтовно', measuring: 'Замір', included: 'входить у вартість', total: 'Загальна вартість конструкції', valid: 'Зазначена вартість дійсна протягом 5 днів з моменту створення комерційної пропозиції.', scheme: 'Схема вашої конструкції', fittings: 'Фурнітура', system: 'Система', fixing: 'Кріплення', seals: 'Ущільнювачі', remarks: 'Примітки', agreed: 'Скло, колір фурнітури, схема конструкції погоджено з замовником:', approve: 'Погоджую (замовник):', date: 'дата', name: 'ПІБ', signature: 'підпис', noteTitle: 'Примітка', notes: ['Ціни в USD указані довідково.', 'Оплата виконується в національній валюті.'], paymentTitle: 'Умови для виконання замовлення', payment: ['80% передплата на момент укладення Договору.', '20% залишок оплати на основі прийому замовлення.'], includesTitle: 'Вартість включає в себе', includes: ['Розробку робочого проєкту засклення на підставі будівельного проєкту, наданого Замовником.', 'Заміри будівельних конструкцій на об’єкті Замовника на відповідність проєктним розмірам.', 'Коригування робочого проєкту на підставі уточнених розмірів.', 'Виготовлення скляних конструкцій.', 'Гарантійні зобов’язання на всі конструкції 2 роки.', 'Сервісне обслуговування 1 рік.'], includesInstall: ['Монтаж конструкцій на об’єкті Замовника.', 'Витратні матеріали з монтажу.'], excludesTitle: 'Вартість не включає', excludes: ['Загально-будівельні роботи (декоративне оздоблення укосів, вирівнювання прорізів тощо).', 'Підйом скла на поверх (якщо габарити конструкції перевищують габарити ліфта).', 'Миття фурнітури та натирання скла.'], excludesInstall: 'Монтаж конструкцій та витратні матеріали з монтажу.', excludesDelivery: 'Транспортні витрати (доставку).', termTitle: 'Строк виконання робіт', term: 'До 40 робочих днів з моменту погодження проєкту із Замовником.', supplier: 'Постачальник', advance: 'Внесено аванс за рахунком', balance: 'Внесено залишок за рахунком', amount: 'в розмірі', paid: 'Сплатив:', received: 'Отримав:', accepted: 'Замовлення отримано в належному стані та відповідає комерційній пропозиції, роботи виконані добре та в повному обсязі, претензій не маю:', footnotes: ['* У разі бою скла до моменту його встановлення термін виконання замовлення збільшується на 10 робочих днів.', '** Згідно з Постановою КМУ №172 товар поверненню/обміну не підлягає, тому що виготовляється за індивідуальними параметрами замовника (тільки у разі виробничого браку).', '*** Сума авансу не повертається.', '**** У разі безрезультативного виїзду (немає можливості здійснити монтаж не з вини монтажної бригади) виїзд оплачується у розмірі мінімального виїзду спеціаліста (в межах міста 70$).', '***** Підписуючи цей документ, ви дозволяєте фото- та відеозйомку вищезгаданих конструкцій після їх встановлення на об’єкті з подальшим використанням матеріалів у рекламних цілях.'] },
+    hwTitle: 'Фурнітура розсувної системи', hwNote: 'Колір ручки збігається з кольором профілю.', hwAsk: 'ціну уточнимо', hwPending: 'вибрана фурнітура рахується окремо',
+    hw: { handle: 'Ручка', lock: 'Замок', stopper: 'Фіксатор (шпінгалет)', overlap: 'Перехлест скла', seal: 'Між стулками', jamb: 'Боковий профіль' },
     hwValues: { lock: { none: 'Без замка', latch: 'Клямка', key: 'З ключем' }, stopper: { none: 'Без фіксатора', short: 'Короткий', long: 'Довгий' }, overlap: { '13': '13 мм', '25': '25 мм' }, seal: { one: 'Один профіль з фетром', two: 'Два профілі з фетром' }, jamb: { felt: 'З фетром', none: 'Без ущільнювача' } },
     nodesButton: 'Вузли крупно', nodesTitle: 'Вузли вашої конструкції', nodesNote: 'Схематичні зображення для пояснення будови; точні перерізи залежать від системи та підтверджуються після заміру.', disassemble: 'Розібрати', assemble: 'Зібрати',
     nodes: { corner: 'Верхній кут', track: 'Нижні напрямні', joint: 'Стик стулок', handle: 'Ручка та замок', stopper: 'Фіксатор' },
@@ -105,8 +108,11 @@ const T = {
     formTitle: 'Отправить заявку с этим проектом', formText: 'Получите предложение с выбранной конфигурацией. Замеры и предварительный расчёт — без обязательств.',
     name: 'Имя', phone: 'Телефон', city: 'Город', comment: 'Комментарий', sizesOwn: 'Это мои точные размеры', sizesMeasure: 'Нужен замер / размеры примерные',
     consent: 'Соглашаюсь с', policy: 'политикой конфиденциальности', send: 'Отправить заявку',
-    printTitle: 'Коммерческое предложение (предварительное)', printDate: 'Дата', printLink: 'Ссылка на проект', front: 'Вид изнутри', persp: 'Перспектива', drawing: 'Чертёж (вид с улицы)', product_name: 'Безрамное остекление', hwTitle: 'Фурнитура раздвижной системы', hwNote: 'Цвет ручки совпадает с цветом профиля.', hwAsk: 'цену уточним', hwPending: 'выбранная фурнитура считается отдельно',
-    hw: { handle: 'Ручка', lock: 'Замок', stopper: 'Фиксатор створки', overlap: 'Перехлёст стекла', seal: 'Между створками', jamb: 'Боковой профиль' },
+    printTitle: 'Коммерческое предложение (предварительное)', printDate: 'Дата', printLink: 'Ссылка на проект', front: 'Вид изнутри', persp: 'Перспектива', drawing: 'Чертёж (вид с улицы)', product_name: 'Безрамное остекление', layoutGroups: { side: 'В одну сторону', center: 'От центра (влево и вправо)' }, hwIncluded: 'входит в стоимость', choose: 'Выбрать', chosen: 'Выбрано', about: 'Подробнее',
+    hwInfo: { handle: { knob: 'Компактная круглая кнопка через отверстие в стекле. Базовая комплектация.', knob45: 'Кнопка побольше: удобнее браться, особенно за широкие и тяжёлые створки.', bar: 'Вертикальная ручка-скоба с самым удобным хватом. Выступает над стеклом, поэтому совместимость с соседней створкой подтверждаем после замера.', none: 'Без ручки на стекле: створку сдвигают за край или профиль.' }, stopper: { none: 'Створка держится в направляющих без дополнительной фиксации.', short: 'Короткий шпингалет у низа створки: фиксирует её в гнезде порога. Чтобы пользоваться, нужно наклониться.', long: 'Удлинённый шпингалет: рычаг выше, поэтому удобнее открывать и закрывать без глубокого наклона.' }, lock: { none: 'Без замка.', latch: 'Защёлка: запирает створку изнутри без ключа.', key: 'Замок с ключом: защита от открывания посторонними и детьми.' } },
+    offer: { title: 'Коммерческое предложение на светопрозрачные конструкции из стекла', calculation: 'Расчёт стоимости конструкции', general: 'Общая информация', construction: 'Конструкция', material: 'Материал', materialValue: 'Алюминий, закалённое стекло', colour: 'Цвет фурнитуры', filling: 'Наполнение', toughened: 'Стекло закалённое, толщина', unit: 'Стеклопакет', framing: 'Обрамление', profile: 'Алюминиевый профиль', extras: 'Дополнительные элементы', cost: 'Стоимость конструкции', notIncluded: 'не входит в стоимость', approx: 'ориентировочно', measuring: 'Замер', included: 'входит в стоимость', total: 'Общая стоимость конструкции', valid: 'Указанная стоимость действительна в течение 5 дней с момента создания коммерческого предложения.', scheme: 'Схема вашей конструкции', fittings: 'Фурнитура', system: 'Система', fixing: 'Крепление', seals: 'Уплотнители', remarks: 'Примечания', agreed: 'Стекло, цвет фурнитуры, схема конструкции согласованы с заказчиком:', approve: 'Согласовано (заказчик):', date: 'дата', name: 'ФИО', signature: 'подпись', noteTitle: 'Примечание', notes: ['Цены в USD указаны справочно.', 'Оплата производится в национальной валюте.'], paymentTitle: 'Условия выполнения заказа', payment: ['80% предоплата в момент заключения Договора.', '20% остаток оплаты при приёмке заказа.'], includesTitle: 'Стоимость включает', includes: ['Разработку рабочего проекта остекления на основании строительного проекта, предоставленного Заказчиком.', 'Замеры строительных конструкций на объекте Заказчика на соответствие проектным размерам.', 'Корректировку рабочего проекта на основании уточнённых размеров.', 'Изготовление стеклянных конструкций.', 'Гарантийные обязательства на все конструкции 2 года.', 'Сервисное обслуживание 1 год.'], includesInstall: ['Монтаж конструкций на объекте Заказчика.', 'Расходные материалы для монтажа.'], excludesTitle: 'Стоимость не включает', excludes: ['Общестроительные работы (декоративную отделку откосов, выравнивание проёмов и т. п.).', 'Подъём стекла на этаж (если габариты конструкции превышают габариты лифта).', 'Мойку фурнитуры и натирку стекла.'], excludesInstall: 'Монтаж конструкций и расходные материалы для монтажа.', excludesDelivery: 'Транспортные расходы (доставку).', termTitle: 'Срок выполнения работ', term: 'До 40 рабочих дней с момента согласования проекта с Заказчиком.', supplier: 'Поставщик', advance: 'Внесён аванс по счёту', balance: 'Внесён остаток по счёту', amount: 'в размере', paid: 'Оплатил:', received: 'Получил:', accepted: 'Заказ получен в надлежащем состоянии и соответствует коммерческому предложению, работы выполнены хорошо и в полном объёме, претензий не имею:', footnotes: ['* В случае боя стекла до момента его установки срок выполнения заказа увеличивается на 10 рабочих дней.', '** Согласно Постановлению КМУ №172 товар возврату/обмену не подлежит, так как изготавливается по индивидуальным параметрам заказчика (только в случае производственного брака).', '*** Сумма аванса не возвращается.', '**** В случае безрезультатного выезда (нет возможности выполнить монтаж не по вине монтажной бригады) выезд оплачивается в размере минимального выезда специалиста (в пределах города 70$).', '***** Подписывая этот документ, вы разрешаете фото- и видеосъёмку вышеуказанных конструкций после их установки на объекте с дальнейшим использованием материалов в рекламных целях.'] },
+    hwTitle: 'Фурнитура раздвижной системы', hwNote: 'Цвет ручки совпадает с цветом профиля.', hwAsk: 'цену уточним', hwPending: 'выбранная фурнитура считается отдельно',
+    hw: { handle: 'Ручка', lock: 'Замок', stopper: 'Фиксатор (шпингалет)', overlap: 'Перехлёст стекла', seal: 'Между створками', jamb: 'Боковой профиль' },
     hwValues: { lock: { none: 'Без замка', latch: 'Защёлка', key: 'С ключом' }, stopper: { none: 'Без фиксатора', short: 'Короткий', long: 'Длинный' }, overlap: { '13': '13 мм', '25': '25 мм' }, seal: { one: 'Один профиль с фетром', two: 'Два профиля с фетром' }, jamb: { felt: 'С фетром', none: 'Без уплотнителя' } },
     nodesButton: 'Узлы крупно', nodesTitle: 'Узлы вашей конструкции', nodesNote: 'Схематичные изображения для объяснения устройства; точные сечения зависят от системы и подтверждаются после замера.', disassemble: 'Разобрать', assemble: 'Собрать',
     nodes: { corner: 'Верхний угол', track: 'Нижние направляющие', joint: 'Стык створок', handle: 'Ручка и замок', stopper: 'Фиксатор' },
@@ -152,6 +158,13 @@ const swatches = { glass: { clear: '#d9eeec', graphite: '#4a5157', bronze: '#a57
       <button type="button" class="button button--mint" data-explode>{T.disassemble}</button>
       <ol data-node-parts></ol>
       <p class="gz-small">{T.nodesNote}</p>
+    </div>
+  </div>
+
+  <div class="gz-nodes" data-infobox role="dialog" aria-modal="true" hidden>
+    <div class="gz-nodes__card">
+      <header><h2 data-info-title></h2><button type="button" data-info-close aria-label={T.close}>✕</button></header>
+      <div class="gz-infolist" data-info-list></div>
     </div>
   </div>
 
@@ -210,12 +223,13 @@ const swatches = { glass: { clear: '#d9eeec', graphite: '#4a5157', bronze: '#a57
       <div data-count-block>
         <div class="gz-count">
           <span class="gz-label" data-count-label>{T.sashes}</span>
-          <div class="gz-stepper">
+          <div class="gz-stepper" data-stepper>
             <button type="button" data-count="-1" aria-label="−">−</button>
             <output data-sashes></output>
             <button type="button" data-count="1" aria-label="+">+</button>
           </div>
         </div>
+        <div class="gz-layouts" data-layouts hidden></div>
         <p class="gz-small">{T.sashWidth} <b data-sash-width></b> {T.sill}</p>
       </div>
       <p class="gz-note" data-notes role="status" hidden></p>
@@ -232,7 +246,7 @@ const swatches = { glass: { clear: '#d9eeec', graphite: '#4a5157', bronze: '#a57
           </div>
         </>
       ))}
-      <span class="gz-label">{T.handle}</span>
+      <span class="gz-label">{T.handle} <button type="button" class="gz-info" data-info="handle" aria-label={T.about}>i</button></span>
       <div class="gz-seg">
         {Object.entries(T.handles).map(([k, v]) => <button type="button" data-set="handle" data-value={k}>{v}</button>)}
       </div>
@@ -244,7 +258,7 @@ const swatches = { glass: { clear: '#d9eeec', graphite: '#4a5157', bronze: '#a57
         <p class="gz-label">{T.hwTitle}</p>
         {Object.entries(T.hwValues).map(([key, values]) => (
           <div>
-            <span class="gz-label">{T.hw[key as keyof typeof T.hw]}</span>
+            <span class="gz-label">{T.hw[key as keyof typeof T.hw]} {['lock', 'stopper'].includes(key) && <button type="button" class="gz-info" data-info={key} aria-label={T.about}>i</button>}</span>
             <div class="gz-seg">{Object.entries(values).map(([value, name]) => <button type="button" data-set={key} data-value={value}>{name}</button>)}</div>
           </div>
         ))}
@@ -411,47 +425,63 @@ const swatches = { glass: { clear: '#d9eeec', graphite: '#4a5157', bronze: '#a57
   .gz-nodes__card ol{margin:0;padding-left:22px;columns:2;font-size:13px}
   .gz-nodes__card li::marker{font-weight:800;color:#07583a}
   .gz-views .gz-nodes-btn{background:#7bc2a8;border-color:#7bc2a8;color:#062a1d;font-weight:800}
-  .gz-offer-nodes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-  #gz-print figure.gz-offer-node{margin:0;border:1px solid #cfd8d4;border-radius:8px;overflow:hidden;break-inside:avoid}
-  #gz-print .gz-offer-node img{display:block;width:100%}
-  .gz-offer-node figcaption{padding:4px 10px;font-size:10px;line-height:1.35}
-  .gz-offer-node ol{margin:2px 0 0;padding-left:16px;columns:2}
+  .gz-layouts{display:grid;gap:6px}
+  .gz-layouts[hidden]{display:none}
+  .gz .gz-info{display:inline-grid;place-items:center;width:22px;height:22px;margin-left:6px;padding:0;border:2px solid #07583a;border-radius:50%;background:#fff;color:#07583a;font:italic 800 13px/1 Georgia,serif;text-transform:none;cursor:pointer;vertical-align:middle}
+  .gz-infolist{display:grid;gap:10px}
+  .gz-infolist article{display:grid;grid-template-columns:42% 1fr;gap:12px;align-items:center;border:1px solid #cfe9da;border-radius:14px;padding:10px}
+  .gz-infolist article > div:only-child{grid-column:1/-1}
+  .gz-infolist article[aria-current="true"]{border:2px solid #07583a;background:#edf8f2}
+  .gz-info__pic{aspect-ratio:900/560;border-radius:10px;overflow:hidden;background:#f1f5f3}
+  .gz-info__pic img{display:block;width:100%;height:100%;object-fit:cover}
+  .gz .gz-infolist h3{margin:0 0 4px;font-size:16px;line-height:1.25;letter-spacing:0;color:#064b32}
+  .gz-infolist p{margin:0 0 6px;font-size:13px;line-height:1.4}
+  .gz-infolist .gz-info__price{font-weight:800;color:#07583a}
+  .gz-infolist .button{min-height:0;padding:8px 16px;cursor:pointer}
+  @media (max-width:520px){.gz-infolist article{grid-template-columns:1fr}}
   #gz-print{position:fixed;inset:0;z-index:2000;overflow:auto;background:#dfe4e1;color:#17201c;font-size:12px;line-height:1.45}
   .gz-offer-open{overflow:hidden}
   .gz-offer-tools{position:sticky;top:0;z-index:1;display:flex;gap:8px;justify-content:center;background:#fff;padding:10px;box-shadow:0 2px 12px rgba(0,0,0,.12)}
   .gz-offer-tools .button{min-height:0;padding:10px 18px;cursor:pointer}
-  .gz-offer-page{max-width:794px;margin:14px auto;background:#fff;padding:22px;overflow-wrap:anywhere;box-shadow:0 4px 18px rgba(0,0,0,.12)}
-  #gz-print header{display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:center;border-bottom:3px solid #07583a;padding-bottom:12px;margin-bottom:14px}
-  #gz-print header img{width:74px;height:auto}
-  #gz-print h1{font-size:19px!important;line-height:1.2!important;margin:0 0 3px!important;letter-spacing:0;color:#07583a}
-  #gz-print h2{font-size:14px!important;line-height:1.3!important;margin:14px 0 8px;letter-spacing:.04em;text-transform:uppercase;color:#07583a}
-  #gz-print address{font-style:normal;text-align:right;font-size:11px}
-  .gz-offer-client,.gz-offer-sign{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:14px}
-  .gz-offer-client span,.gz-offer-sign span{border-bottom:1px solid #9aa8a1;padding-bottom:4px}
-  .gz-offer-sign{margin-top:46px}
-  #gz-print table{width:100%;border-collapse:collapse;margin:0 0 10px}
-  #gz-print th,#gz-print td{border:1px solid #cfd8d4;padding:7px 8px;text-align:left;vertical-align:top}
-  #gz-print th{background:#07583a;color:#fff;font-size:11px;border-color:#07583a}
-  .gz-offer-items td:first-child,.gz-offer-items th:first-child{width:30px;text-align:center}
-  .gz-offer-items td:last-child,.gz-offer-items th:last-child{text-align:right;white-space:nowrap;font-weight:700}
-  .gz-offer-items td span{display:block;color:#53605a}
-  .gz-offer-items tfoot td{background:#eef5f2;font-size:15px;font-weight:800}
-  .gz-offer-items tfoot small{display:block;font-size:11px;font-weight:600}
-  .gz-offer-spec td:first-child{width:34%;color:#53605a}
-  .gz-offer-extra{margin:0 0 10px}
+  .gz-offer-page{position:relative;width:794px;height:1121px;margin:14px auto;background:#fff;overflow:hidden;box-shadow:0 4px 18px rgba(0,0,0,.12);zoom:var(--z,1)}
+  #gz-print .gz-offer-bg{position:absolute;inset:0;width:100%;height:100%;max-width:none}
+  .gz-offer-body{position:absolute;left:52px;right:52px;top:146px;bottom:92px}
+  #gz-print h1{font-size:17px!important;line-height:1.25!important;margin:0 0 2px!important;letter-spacing:0;text-align:center;color:#064b32}
+  #gz-print h2{font-size:12px!important;line-height:1.3!important;margin:8px 0 5px;letter-spacing:.04em;text-transform:uppercase;color:#07583a}
+  #gz-print h3{font-size:12px!important;line-height:1.3!important;margin:7px 0 2px;letter-spacing:0;color:#064b32}
+  #gz-print ul{margin:0;padding-left:16px;font-size:10.5px;line-height:1.4}
+  #gz-print p{margin:0 0 5px}
+  .gz-offer-name{text-align:center;font-weight:700}
+  .gz-offer-number{text-align:center;color:#53605a}
+  .gz-offer-client{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:0 0 8px}
+  .gz-offer-client span{border-bottom:1px solid #9aa8a1;padding-bottom:3px}
+  #gz-print table{width:100%;border-collapse:collapse;margin:0 0 5px;background:rgba(255,255,255,.88);font-size:11px;line-height:1.35}
+  #gz-print th,#gz-print td{border:1px solid #9fb8ac;padding:3px 7px;text-align:left;vertical-align:top}
+  #gz-print th{width:32%;font-weight:700;color:#064b32}
+  #gz-print .gz-offer-total th,#gz-print .gz-offer-total td{background:#dff1e8;font-size:13px;font-weight:800}
+  .gz-offer-total small{display:block;font-size:10px;font-weight:600}
+  .gz-offer-valid{text-align:center;font-weight:700;font-size:10.5px}
+  .gz-offer-two{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+  .gz-offer-two.is-one{grid-template-columns:1fr}
+  #gz-print figure{margin:0 0 6px}
+  #gz-print svg{display:block;width:100%;height:auto;max-height:62mm}
+  .gz-offer-fittings{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  #gz-print .gz-offer-fittings figure{margin:0;border:1px solid #cfd8d4;border-radius:6px;overflow:hidden;background:#fff}
+  .gz-offer-fittings figcaption{padding:3px 6px;font-size:9.5px;line-height:1.3}
+  #gz-print .gz-offer-fittings img{display:block;width:100%}
+  .gz-offer-agreed{margin-top:8px!important;font-weight:700;font-size:11px}
+  .gz-offer-line{display:grid;grid-template-columns:1.2fr 1fr 1.4fr 1.4fr;gap:8px;align-items:end;margin-top:10px!important;font-size:10.5px}
+  .gz-offer-line i{border-top:1px solid #53605a;font-style:normal;font-size:9px;text-align:center;color:#53605a}
+  .gz-offer-supplier{margin-top:10px!important;font-weight:700;border-bottom:1px solid #9aa8a1;padding-bottom:4px!important}
+  .gz-offer-small{font-size:9.5px;line-height:1.35;color:#3f4a45}
+  .gz-offer-small p{margin:0 0 2px!important}
   .gz-offer-images{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   #gz-print .gz-offer-images img{width:100%;border-radius:6px}
-  #gz-print figure{margin:0 0 10px}
-  #gz-print svg{width:100%;height:auto;max-height:80mm}
-  .gz-offer-terms{padding-left:18px;font-size:13px}
-  .gz-offer-terms li{margin-bottom:8px}
-  .gz-offer-link{margin-top:24px;font-size:11px}
-  @media (max-width:520px){
-    .gz-offer-page{margin:10px 6px;padding:14px}
-    #gz-print header{grid-template-columns:auto 1fr}
-    #gz-print address{grid-column:1/-1;text-align:left}
-    #gz-print th,#gz-print td{padding:6px 5px}
-  }
+  .gz-offer-nodes{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+  #gz-print figure.gz-offer-node{margin:0;border:1px solid #cfd8d4;border-radius:8px;overflow:hidden;background:#fff}
+  #gz-print .gz-offer-node img{display:block;width:100%}
+  .gz-offer-node figcaption{padding:4px 8px;font-size:10px;line-height:1.35}
+  .gz-offer-node ol{margin:2px 0 0;padding-left:14px}
   @media (max-width:900px){
     .gz{grid-template-columns:minmax(0,1fr);gap:12px;padding-bottom:8px}
     .gz-stage{position:static}
@@ -467,10 +497,9 @@ const swatches = { glass: { clear: '#d9eeec', graphite: '#4a5157', bronze: '#a57
     body.gz-offer-open > *:not(#gz-print){display:none!important}
     #gz-print{position:static;overflow:visible;background:#fff}
     .gz-offer-tools{display:none}
-    .gz-offer-page{max-width:none;margin:0;padding:0;box-shadow:none}
+    .gz-offer-page{width:210mm;height:296.5mm;margin:0;box-shadow:none;zoom:1;break-inside:avoid}
     .gz-offer-page + .gz-offer-page{break-before:page}
-    #gz-print tr,#gz-print figure,.gz-offer-images,.gz-offer-sign{break-inside:avoid}
-    #gz-print header img,#gz-print th,#gz-print td,.gz-offer-images img{print-color-adjust:exact;-webkit-print-color-adjust:exact}
-    @page{size:A4;margin:12mm}
+    #gz-print *{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+    @page{size:A4;margin:0}
   }
 </style>

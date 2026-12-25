@@ -27,7 +27,7 @@ export const childrenDe2: Record<string, ChildCopy> = {
       items: [
         ['Faltsystem mit gerundeter Schwelle', 'Faltsystem mit niedriger, gerundeter Schwelle von 23 mm — gut begehbar, auch mit Rollwagen. Höhe bis 2700 mm, Flügelbreite bis 650 mm (Tür 750 mm), ESG 10 mm, Länge bis 10 m, einseitig bis zu 8 Flügel samt Tür.'],
         ['Warmes Faltsystem für Isolierglas', 'Faltsystem für Isolierglas 28 mm mit gerundeter Schwelle von 23 mm — stört weder den täglichen Durchgang noch den Transport von Gegenständen auf Rädern. Für Terrassen und Gastgärten.'],
-        ['Schiebesystem mit Parallelbewegung', 'Parallel-Schiebesystem mit Schwelle 12,5 mm: Der erste Flügel zieht die weiteren mit, die Öffnung ist in Sekunden offen. Höhe bis 3000 mm, Flügelbreite bis 1200 mm, ESG 8 oder 10 mm.'],
+        ['Schiebesystem mit Parallelbewegung', 'Parallel-Schiebesystem mit Schwelle 12,5 mm: Der erste Flügel zieht die weiteren mit, die Öffnung ist in Sekunden offen. Höhe bis 3000 mm, Flügelbreite bis 1200 mm, ESG 10 mm.'],
         ['Warmes Schiebesystem für Isolierglas', 'Schiebesystem für Isolierglas 20 mm; verstärkte Rollen tragen je 120 kg, dadurch Flügel bis 1,3–1,5 m Breite. Schwelle 15 mm — für windige und schneereiche Regionen.'],
         ['Guillotine-Systeme', 'Vertikal verschiebbare Glasflügel mit Antrieb und Fernbedienung — für Terrassen mit Komfortanspruch.'],
         ['Schwellenlos: oben aufgehängt (ATRIUM, CENTRUM, MOMENTUM)', 'Die ganze Last liegt an der oberen Führung, unten sichern Riegel die Flügel: keine Schwelle, ebener Boden für Füße und Rollen. ESG 10 mm oder VSG, Flügelbreite bis 1000 mm, Wagen bis 150 kg; ATRIUM bis 4000 mm Höhe, CENTRUM mit Drehung der Flügel um 360°, MOMENTUM als Faltsystem mit Fußentriegelung.'],
@@ -55,10 +55,10 @@ export const childrenDe2: Record<string, ChildCopy> = {
         ['Welches System ist für die Terrasse am besten?', 'Das hängt von der Nutzung ab: Die Glas-Faltwand öffnet vollständig, das Schiebesystem hat breitere Flügel, das Guillotine-System fährt automatisch, schwellenlose Systeme eignen sich für häufigen Durchgang.'],
         ['Kann die Terrasse auch im Herbst und Frühjahr genutzt werden?', 'Ja, mit einem System für Isolierglas; zusammen mit einem Glasdach wird die Terrasse zur Veranda.'],
         ['Wie hoch kann die Verglasung sein?', 'Je nach System bis 2700, 3000 oder — beim System ATRIUM — bis 4000 mm.'],
-        ['Welche Glasstärken gibt es?', 'ESG 8 oder 10 mm bei einfacher Verglasung; Isolierglas 20 oder 28 mm bei den warmen Systemen.'],
+        ['Welche Glasstärken gibt es?', 'ESG 10 mm bei einfacher Verglasung; Isolierglas 20 oder 28 mm bei den warmen Systemen.'],
         ['Wie niedrig kann die Schwelle sein?', 'Schwellenlose Systeme kommen mit 0 mm aus; die gerundete Schwelle der Faltsysteme beträgt 23 mm, bei Schiebesystemen sind 7,5–16 mm für ständigen Durchgang üblich.'],
         ['Welche Formen sind möglich?', 'Gerade, L- und U-förmige sowie runde Verglasungen.'],
-        ['Was ist der Unterschied zwischen kalter und warmer Verglasung?', 'Kalte Systeme arbeiten mit Einfachglas (ESG 8–10 mm) und schützen vor Wind und Regen. Warme Systeme verwenden Isolierglas 20–28 mm und verstärkte Dichtungen, die Guillotine THERMO zusätzlich eine Polyamid-Trennung.'],
+        ['Was ist der Unterschied zwischen kalter und warmer Verglasung?', 'Kalte Systeme arbeiten mit Einfachglas (ESG 10 mm) und schützen vor Wind und Regen. Warme Systeme verwenden Isolierglas 20–28 mm und verstärkte Dichtungen, die Guillotine THERMO zusätzlich eine Polyamid-Trennung.'],
         ['Ist eine Terrassenverglasung ein Wintergarten?', 'Nein. Sie schließt eine vorhandene Terrasse seitlich. Ein Raum mit eigenem Dach und Seitenwänden ist ein Kaltwintergarten, ein beheizter Raum ein Wintergarten.']
       ]
     },
@@ -79,9 +79,9 @@ export const childrenDe2: Record<string, ChildCopy> = {
       paragraphs: [
         'Bei der Glas-Faltwand (auch „Buch“-System) dreht sich jeder Flügel am Ende der Öffnung um 90° und stellt sich als Paket senkrecht zur Verglasungslinie. Die geöffnete Öffnung hat kaum Hindernisse.',
         'Die Systeme unterscheiden sich in Schwellenhöhe und Lastabtragung: Bei TIARA MAX und OPTIMA liegt das Gewicht auf dem Bodenprofil, bei SLIM und ZERO am oberen Profil — dadurch beträgt die Schwelle nur 23 oder 7 mm.',
-        'Für saisonale Verglasung wird ESG 8–10 mm verwendet, für wärmere Lösungen Isolierglas in den Systemen TIARA TWIN. Möglich sind gerade, L- und U-förmige, runde und trapezförmige Verglasungen.'
+        'Für saisonale Verglasung wird ESG 10 mm verwendet, für wärmere Lösungen Isolierglas in den Systemen TIARA TWIN. Möglich sind gerade, L- und U-förmige, runde und trapezförmige Verglasungen.'
       ],
-      spec: [['Höhe bis 3000 mm', 'System TIARA MAX'], ['Schwelle ab 7 mm', 'TIARA MAX ZERO im Boden'], ['Glas', 'ESG 8–10 mm oder Isolierglas 20–28 mm'], ['Jede Form', 'L, U, rund, trapezförmig']]
+      spec: [['Höhe bis 3000 mm', 'System TIARA MAX'], ['Schwelle ab 7 mm', 'TIARA MAX ZERO im Boden'], ['Glas', 'ESG 10 mm oder Isolierglas 20–28 mm'], ['Jede Form', 'L, U, rund, trapezförmig']]
     },
     variants: {
       eyebrow: 'Systeme',
@@ -125,7 +125,7 @@ export const childrenDe2: Record<string, ChildCopy> = {
   },
 
   schiebeverglasung: {
-    meta: { title: 'Rahmenlose Schiebeverglasung nach Maß | Space Glass', description: 'Rahmenlose Glasschiebesysteme für Terrasse und Balkon: breite Flügel bis 1,3 m, Schwelle ab 7,5 mm, ESG 8–10 mm. Anfrage aus Österreich.' },
+    meta: { title: 'Rahmenlose Schiebeverglasung nach Maß | Space Glass', description: 'Rahmenlose Glasschiebesysteme für Terrasse und Balkon: breite Flügel bis 1,3 m, Schwelle ab 7,5 mm, ESG 10 mm. Anfrage aus Österreich.' },
     name: 'Schiebeverglasung',
     card: ['Schiebeverglasung', 'Rahmenlose Glasschiebesysteme mit breiten Flügeln und niedriger Schwelle.'],
     eyebrow: 'Rahmenlose Verglasung / Schiebesystem',
@@ -144,11 +144,11 @@ export const childrenDe2: Record<string, ChildCopy> = {
     variants: {
       eyebrow: 'Systeme',
       title: 'Glasschiebesysteme für Einfachglas',
-      intro: 'Sechs Schiebesysteme für ESG 8–10 mm. Warme Schiebesysteme für Isolierglas gibt es als eigene Lösung.',
+      intro: 'Sechs Schiebesysteme für ESG 10 mm. Warme Schiebesysteme für Isolierglas gibt es als eigene Lösung.',
       items: [
-        ['SLIDING SLIM — Schwelle 7,5 mm', 'Parallel-Schiebesystem wie beim Schrank, mit der niedrigsten Schwelle von 7,5 mm — gut für Eingänge mit ständigem Durchgang und Innenraumtrennwände. Höhe bis 3000 mm, Flügel bis 900 mm, ESG 8 oder 10 mm, 3 oder 5 Schienen, Kombinationen 3+3 und 5+5, mittiger Einstieg, obere Rollen, sanftes Schließen mit Dämpfern.'],
-        ['Schiebesystem, Schwelle 12,5 mm', 'Parallelbewegung, erste Flügel zieht den nächsten mit. Höhe bis 3000 mm, Flügel bis 1200 mm, ESG 8 oder 10 mm, 3 oder 5 Schienen; L- und U-förmige Verglasung mit Eckdichtung; Filzdichtung zwischen den Flügeln; Rollwagen aus Edelstahl.'],
-        ['Schiebesystem, Schwelle 30 mm', 'Hohe Schwelle für Orte mit starkem Wind und Niederschlag, zum Beispiel Balkone in Neubauten oder Terrassen am Wasser. Flügel bis 1300 mm, ESG 8 oder 10 mm, zwei Bürstendichtungen am Flügel; mit fester Verglasung unten kombinierbar; L- und U-förmige Öffnungen.'],
+        ['SLIDING SLIM — Schwelle 7,5 mm', 'Parallel-Schiebesystem wie beim Schrank, mit der niedrigsten Schwelle von 7,5 mm — gut für Eingänge mit ständigem Durchgang und Innenraumtrennwände. Höhe bis 3000 mm, Flügel bis 900 mm, ESG 10 mm, 3 oder 5 Schienen, Kombinationen 3+3 und 5+5, mittiger Einstieg, obere Rollen, sanftes Schließen mit Dämpfern.'],
+        ['Schiebesystem, Schwelle 12,5 mm', 'Parallelbewegung, erste Flügel zieht den nächsten mit. Höhe bis 3000 mm, Flügel bis 1200 mm, ESG 10 mm, 3 oder 5 Schienen; L- und U-förmige Verglasung mit Eckdichtung; Filzdichtung zwischen den Flügeln; Rollwagen aus Edelstahl.'],
+        ['Schiebesystem, Schwelle 30 mm', 'Hohe Schwelle für Orte mit starkem Wind und Niederschlag, zum Beispiel Balkone in Neubauten oder Terrassen am Wasser. Flügel bis 1300 mm, ESG 10 mm, zwei Bürstendichtungen am Flügel; mit fester Verglasung unten kombinierbar; L- und U-förmige Öffnungen.'],
         ['Schiebesystem der neuen Generation', 'Für ESG 10 mm: niedrigere Flügelprofile für mehr Transparenz, fünf Schlossvarianten und Smart-Griff. Schwelle 29,5 mm, Flügel bis 1100 mm, mittiger Einstieg; einfache oder doppelte Filzdichtung; abnehmbares Smart-Schloss zum Reinigen des Glases.']
       ]
     },
@@ -172,7 +172,7 @@ export const childrenDe2: Record<string, ChildCopy> = {
         ['Wie funktioniert die Schiebeverglasung?', 'Mehrere Schienen führen die Glasflügel parallel. Zieht man den ersten Flügel, folgen die anderen.'],
         ['Wie breit sind die Flügel?', 'Je nach System bis 900, 1100, 1200 oder 1300 mm.'],
         ['Welche Schwelle ist möglich?', 'Zwischen 7,5 und 16 mm für ständigen Durchgang, 30 mm für windige und regenreiche Lagen.'],
-        ['Welches Glas wird eingesetzt?', 'ESG 8 oder 10 mm. Für Isolierglas gibt es eigene warme Schiebesysteme.'],
+        ['Welches Glas wird eingesetzt?', 'ESG 10 mm. Für Isolierglas gibt es eigene warme Schiebesysteme.'],
         ['Kann man in beide Richtungen öffnen?', 'Ja, ein mittiger Einstieg erlaubt es, die Flügel zu beiden Seiten der Öffnung zu schieben.'],
         ['Sind L- oder U-Formen möglich?', 'Ja, bei mehreren Systemen mit Eckdichtung.']
       ]
@@ -196,14 +196,14 @@ export const childrenDe2: Record<string, ChildCopy> = {
         'Für Panoramabalkone gibt es fertige Kombinationen: eine feststehende Glasbrüstung bis 1,1–1,2 m Höhe und darüber bewegliche Verglasung. Beim System BALCONMAX INTEGRA ist das mittlere Profil zugleich Handlauf und Führungsschiene.',
         'In oberen Geschossen mit starkem Wind eignet sich GILIOTINA BALCON: Der untere Flügel lässt sich zum Reinigen des Glases von innen aufklappen.'
       ],
-      spec: [['Brüstung bis 1100 mm', 'Glas 8–10 mm oder VSG'], ['Isolierglas 26–28 mm', 'BALCONTWIN INTEGRA'], ['L-, U-Form, Radius', 'auch komplexe Balkone'], ['Reinigung von innen', 'GILIOTINA BALCON']]
+      spec: [['Brüstung bis 1100 mm', 'Glas 10 mm oder VSG'], ['Isolierglas 26–28 mm', 'BALCONTWIN INTEGRA'], ['L-, U-Form, Radius', 'auch komplexe Balkone'], ['Reinigung von innen', 'GILIOTINA BALCON']]
     },
     variants: {
       eyebrow: 'Systeme',
       title: 'Systeme für Balkone',
       intro: 'Drei fertige Panoramabalkone, eine Guillotine für hohe Gebäude und klassische Faltsysteme.',
       items: [
-        ['BALCONMAX INTEGRA — Brüstung und Faltsystem', 'Feststehende Glasbrüstung unten und rahmenlose Faltverglasung oben; das mittlere Profil ist Handlauf und untere Führung der beweglichen Flügel. Höhe bis 4000 mm, Brüstung bis 1100 mm (Glas 8 oder 10 mm, VSG 4.4.2 / 5.5.2), bewegliche Flügel bis 650 mm, feste bis 1500 mm, Länge bis 5000 mm. Eloxiertes Aluminium oder Anthrazit.'],
+        ['BALCONMAX INTEGRA — Brüstung und Faltsystem', 'Feststehende Glasbrüstung unten und rahmenlose Faltverglasung oben; das mittlere Profil ist Handlauf und untere Führung der beweglichen Flügel. Höhe bis 4000 mm, Brüstung bis 1100 mm (Glas 10 mm, VSG 4.4.2 / 5.5.2), bewegliche Flügel bis 650 mm, feste bis 1500 mm, Länge bis 5000 mm. Eloxiertes Aluminium oder Anthrazit.'],
         ['BALCONTWIN INTEGRA — warme Variante', 'Brüstung mit Isolierglas 26 mm und Faltsystem TIARA TWIN FLAT mit Isolierglas oben. Höhe bis 3100 mm, bewegliches Isolierglas 28 mm; erhöhter Schutz vor Wind, Schnee und Schmutz; zweiter Kondensatfänger; auch L-, U-förmige und runde Öffnungen.'],
         ['BALCONMAX + Schiebesystem', 'Feststehende Brüstung kombiniert mit einem Schiebesystem darüber — für transparente Balkone und Terrassen in der Höhe. Brüstung bis 1200 mm, Glas ESG oder VSG; Glas klar, Satin, Bronze oder Graphit; Profil in RAL-Farben.'],
         ['GILIOTINA BALCON — Guillotine für Balkone', 'Vertikal verschiebbares System für Panoramabalkone in der Höhe: Der untere Flügel ist aufklappbar, man kann lüften und das Glas von innen reinigen. Das Profil am Handlauf schützt vor Einklemmen. Breite bis 3500 mm.']
@@ -228,7 +228,7 @@ export const childrenDe2: Record<string, ChildCopy> = {
       items: [
         ['Was ist ein Panoramabalkon-System?', 'Eine feststehende Glasbrüstung unten und bewegliche rahmenlose Verglasung darüber. Bei BALCONMAX INTEGRA dient das mittlere Profil als Handlauf und Führungsschiene.'],
         ['Wie hoch ist die Brüstung?', 'Je nach System bis 1100 oder 1200 mm.'],
-        ['Welches Glas wird verwendet?', 'Brüstung und Flügel in ESG 8 oder 10 mm oder VSG; bei den warmen Varianten Isolierglas 26 mm (fest) und 28 mm (beweglich).'],
+        ['Welches Glas wird verwendet?', 'Brüstung und Flügel in ESG 10 mm oder VSG; bei den warmen Varianten Isolierglas 26 mm (fest) und 28 mm (beweglich).'],
         ['Was ist für hohe Gebäude geeignet?', 'GILIOTINA BALCON: Der untere Flügel lässt sich aufklappen, damit man lüften und das Glas von innen reinigen kann.'],
         ['Welche Formen sind möglich?', 'Gerade, L-, U-förmige und runde Balkone.'],
         ['Welche Farben gibt es?', 'Eloxiertes Aluminium oder Anthrazit, bei Schiebe-Kombinationen RAL-Farben.']

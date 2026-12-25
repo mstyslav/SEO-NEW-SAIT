@@ -405,6 +405,17 @@ export default {
     if (/^\/api\/cart-order\/?$/.test(pathname)) return handleCart(request, env);
     if (pathname === '/api/google-reviews') return googleReviews(request, ctx);
     if (pathname === '/api/merchant-feed.tsv') return merchantFeed(env, request);
+    // Short project links: /bezramne-configurator/<code> is the configurator page; the code is read in the browser.
+    const project = /^((?:\/ru)?\/bezramne-configurator\/)[0-9A-Za-z]{6,60}\/?$/.exec(pathname);
+    if (project) {
+      const page = new URL(request.url);
+      page.pathname = project[1];
+      // Same headers as the page itself (security, caching), plus: keep the codes out of search.
+      const asset = await env.ASSETS.fetch(new Request(page, request));
+      const response = new Response(asset.body, asset);
+      response.headers.set('X-Robots-Tag', 'noindex');
+      return response;
+    }
     return env.ASSETS.fetch(request);
   }
 } satisfies ExportedHandler<Env>;

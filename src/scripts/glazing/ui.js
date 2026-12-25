@@ -1,7 +1,7 @@
 /** Wires the controls of GlazingConfigurator.astro to the model, the drawing and the 3D scene. */
 import { project, getSystem, SHAPES, ENVIRONMENTS } from './model.js';
 import { drawingSvg } from './drawing.js';
-import { encode, decode } from './link.js';
+import { encodeShort, decode, decodeShort } from './link.js';
 
 const root = document.querySelector('[data-gz]');
 if (root) init(root);
@@ -36,7 +36,10 @@ function init(root) {
     const [system, width, sashes, opening] = value.split('.');
     Object.assign(target, { system, width: Number(width), sashes: Number(sashes), opening });
   }
-  const saved = query.get('p') && decode(query.get('p'));
+  // /bezramne-configurator/<code> is the short link; ?p= and older forms keep working.
+  const base = location.pathname.match(/^.*?bezramne-configurator\//)?.[0] ?? location.pathname;
+  const tail = location.pathname.slice(base.length).replace(/\/$/, '');
+  const saved = (tail && decodeShort(tail)) || (query.get('p') && decode(query.get('p')));
   if (saved) {
     const { walls, ...rest } = saved;
     Object.assign(state, rest);
@@ -55,7 +58,7 @@ function init(root) {
   const current = () => result.walls.find((w) => w.id === edit);
   const systemName = (w) => (w.type === 'none' ? T.types.none : w.type === 'fixed' ? T.fixedName : getSystem(w.system).name);
 
-  const shareUrl = () => `${location.origin}${location.pathname}?p=${encode(state)}`;
+  const shareUrl = () => `${location.origin}${base}${encodeShort(state)}`;
 
   const wallLine = (w) => {
     const parts = [systemName(w)];
@@ -147,6 +150,15 @@ function init(root) {
     $('[data-count="-1"]').disabled = w.sashes <= w.minSashes;
     $('[data-count="1"]').disabled = w.sashes >= w.maxSashes;
     $('[data-sash-width]').textContent = w.sashWidth;
+    // Sliding: every possible count is a button, grouped by the way the wall opens.
+    $('[data-stepper]').hidden = Boolean(w.layouts);
+    $('[data-layouts]').hidden = !w.layouts;
+    $('[data-layouts]').innerHTML = w.layouts
+      ? ['side', 'center'].filter((key) => w.layouts[key].length).map((key) => `<span class="gz-small">${T.layoutGroups[key]}</span><div class="gz-seg">${w.layouts[key].map((n) => {
+        const pressed = n === w.sashes && (key === 'center') === (w.opening === 'center');
+        return `<button type="button" data-layout="${key}" data-sash="${n}" aria-pressed="${pressed}"><b>${key === 'center' ? `${n / 2}+${n / 2}` : n}</b> · ${Math.round(w.width / n)} ${T.sill}</button>`;
+      }).join('')}</div>`).join('')
+      : '';
     const notes = [...new Set(result.walls.flatMap((x) => x.notes))];
     $('[data-notes]').hidden = !notes.length;
     $('[data-notes]').textContent = notes.map((n) => T.notes[n]).join(' ');
@@ -183,7 +195,7 @@ function init(root) {
 
     if (!$('[data-drawing]').hidden) $('[data-drawing]').innerHTML = drawings();
     scene?.update({ ...state, walls: result.walls });
-    if (fromUser && location.search) history.replaceState(null, '', location.pathname);
+    if (fromUser && (location.search || location.pathname !== base)) history.replaceState(null, '', base);
   };
 
   const showOpen = (value) => {
@@ -202,7 +214,13 @@ function init(root) {
       $$('[data-pane]').forEach((p) => { p.hidden = p.dataset.pane !== d.step; });
       return;
     }
-    if (d.set === 'type') target.system = lastSystem[d.value];
+    if (d.info) return openInfo(d.info);
+    if (d.layout) {
+      target.sashes = Number(d.sash);
+      if (d.layout === 'center') target.opening = 'center';
+      else if (target.opening === 'center') target.opening = 'left';
+    }
+    else if (d.set === 'type') target.system = lastSystem[d.value];
     else if (d.set === 'opening') target.opening = d.value;
     else if (d.set) state[d.set] = d.value;
     else if (d.wall) edit = d.wall;
@@ -331,6 +349,47 @@ function init(root) {
   });
   addEventListener('keydown', (e) => { if (e.key === 'Escape') closeNodes(); });
 
+  /* ---------- hardware information: pictures, prices, choice ---------- */
+
+  const hwPrice = (key, value) => {
+    const usd = rates.hardware[key]?.usd[value];
+    return usd === 0 ? T.hwIncluded : usd == null ? T.hwAsk : `+ ${money(Math.round(usd * rates.usdRateUah))}`;
+  };
+  const infoBox = $('[data-infobox]');
+  const closeInfo = () => { infoBox.hidden = true; document.body.classList.remove('gz-offer-open'); };
+  const openInfo = async (key) => {
+    const names = key === 'handle' ? T.handles : T.hwValues[key];
+    infoBox.hidden = false;
+    document.body.classList.add('gz-offer-open');
+    $('[data-info-title]').textContent = T.hw[key];
+    const list = $('[data-info-list]');
+    list.innerHTML = Object.keys(names).map((value) => `<article aria-current="${state[key] === value}"><div class="gz-info__pic" data-pic="${value}"></div><div><h3>${names[value]}</h3><p>${T.hwInfo[key][value]}</p><p class="gz-info__price">${hwPrice(key, value)}</p><button type="button" class="button button--mint" data-pick="${value}">${state[key] === value ? T.chosen : T.choose}</button></div></article>`).join('');
+    list.dataset.key = key;
+    try {
+      const viewer = await nodeViewer();
+      for (const value of Object.keys(names)) {
+        const slot = list.querySelector(`[data-pic="${value}"]`);
+        if (!slot || list.dataset.key !== key) return;
+        if (value === 'none') { slot.remove(); continue; }
+        const node = key === 'stopper' ? 'stopper' : 'handle';
+        const picked = key === 'lock' ? { handle: 'knob' } : { lock: 'none' };
+        const { image } = viewer.snapshot(node, { ...nodeOptions(), ...picked, [key]: value }, 0, { labels: false, closer: node === 'handle' ? 0.62 : 0.8 });
+        slot.innerHTML = `<img alt="${names[value]}" src="${image}">`;
+      }
+    } catch (error) {
+      console.warn('Hardware pictures unavailable', error);
+    }
+  };
+  $('[data-info-list]').addEventListener('click', (e) => {
+    const value = e.target.closest('[data-pick]')?.dataset.pick;
+    if (!value) return;
+    state[$('[data-info-list]').dataset.key] = value;
+    closeInfo();
+    render();
+  });
+  $('[data-info-close]').addEventListener('click', closeInfo);
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') closeInfo(); });
+
   /* ---------- commercial offer: shown on screen first, then saved as PDF ---------- */
 
   const closeOffer = () => {
@@ -340,70 +399,126 @@ function init(root) {
   const openOffer = async () => {
     closeOffer();
     $('[data-viewport]').classList.remove('gz-full');
+    const O = T.offer;
     const sheet = document.createElement('div');
     sheet.id = 'gz-print';
     sheet.setAttribute('role', 'dialog');
     sheet.setAttribute('aria-label', T.printTitle);
-    const row = (a, b) => `<tr><td>${a}</td><td>${b}</td></tr>`;
     const today = new Date();
     const date = today.toLocaleDateString('uk-UA');
     const number = `КП-${date.split('.').reverse().join('')}-${String(today.getTime()).slice(-4)}`;
-    const cost = (value) => (value === undefined ? T.request : money(value));
-    const total = result.priced ? money(state.installation ? result.totalUah : result.goodsUah) : T.request;
-    const items = result.walls.filter((w) => w.type !== 'none').map((w) => [
-      `<b>${systemName(w)}</b><span>${result.walls.length > 1 ? `${T.wallNames[w.id]} · ` : ''}${w.width} × ${result.height} мм · ${w.price.areaM2.toFixed(2)} m²</span><span>${wallLine(w).split(', ').slice(2).join(', ')}</span><span>${T.glass}: ${T.glasses[state.glass]} · ${T.color}: ${T.colors[state.color]} · ${T.handle}: ${T.handles[state.handle]}</span>`,
-      cost(w.price.productUah)
-    ]);
-    for (const [name, value] of hardwareRows()) items.push([`<b>${name}</b>`, value]);
-    if (state.installation) items.push([`<b>${T.installation}</b><span>${result.areaM2.toFixed(2)} m²</span>`, result.priced ? money(result.installationUah) : T.request]);
-    items.push([`<b>${T.delivery}</b>`, T.separately]);
-    const header = `<header><img src="/images/space-glass-brand-logo-250.jpg" alt="Space Glass"><div class="gz-offer-title"><h1>${T.printTitle}</h1><span>№ ${number} · ${date}</span></div><address>+38 (073) 425 14 00<br>info@space-glass.com.ua<br>space-glass.com.ua</address></header>`;
+    // Dollars are shown for reference next to hryvnias, installation at its own rate.
+    const both = (uah, rate = rates.usdRateUah) => `${Math.round(uah / rate).toLocaleString('uk-UA')} $ · ${money(uah)}`;
+    const row = (a, b) => `<tr><th>${a}</th><td>${b}</td></tr>`;
+    const walls = result.walls.filter((w) => w.type !== 'none');
+    const sliding = result.walls.some((w) => w.type === 'sliding');
+    const glassMm = [...new Set(walls.map((w) => Number(getSystem(w.system).glassMm)))];
+    const filling = `${glassMm.map((mm) => (mm > 12 ? `${O.unit} ${mm} ${T.sill}` : `${O.toughened} ${mm} ${T.sill}`)).join(', ')}, ${T.glasses[state.glass].toLowerCase()}`;
+    const extras = [
+      `${T.handle}: ${T.handles[state.handle]}`,
+      ...(sliding ? ['lock', 'stopper', 'overlap', 'seal', 'jamb'].map((key) => `${T.hw[key]}: ${T.hwValues[key][state[key]]}`) : [])
+    ].join('; ');
+    const installUah = result.installationUah;
+    const rows = [
+      row(O.general, `${T.product_name}, ${T.shapes[state.shape].toLowerCase()} (${T.envs[state.env]})`),
+      ...walls.map((w) => row(result.walls.length > 1 ? T.wallNames[w.id] : O.construction, `${wallLine(w)} · ${w.price.areaM2.toFixed(2)} m²`)),
+      row(O.material, O.materialValue),
+      row(O.colour, T.colors[state.color]),
+      row(O.filling, filling),
+      row(O.framing, `${O.profile}, ${T.colors[state.color]}`),
+      row(O.extras, extras),
+      row(O.cost, result.priced ? both(result.productUah) : T.request),
+      ...result.hardware.items.map((item) => row(hardwareName(item), both(item.uah))),
+      ...result.hardware.pending.map((item) => row(hardwareName(item), T.hwAsk)),
+      row(T.installation, !result.priced ? T.request : state.installation ? both(installUah, rates.installationRateUah) : `${O.notIncluded} (${O.approx} ${both(installUah, rates.installationRateUah)})`),
+      row(O.measuring, O.included),
+      row(T.delivery, T.separately)
+    ];
+    const goodsUah = result.goodsUah;
+    const totalUsd = Math.round(goodsUah / rates.usdRateUah + (state.installation ? installUah / rates.installationRateUah : 0));
+    const total = result.priced ? `${totalUsd.toLocaleString('uk-UA')} $ · ${money(state.installation ? result.totalUah : goodsUah)}` : T.request;
+
+    // Pictures of the joints as configured; the offer is still complete without them.
+    let pictures = {};
+    let joints = '';
+    if (sliding) {
+      try {
+        const viewer = await nodeViewer();
+        for (const name of nodeList()) pictures[name] = viewer.snapshot(name, nodeOptions());
+        // The small pictures of the fittings have no legend, so no numbers either.
+        for (const name of Object.keys(pictures)) pictures[name].plain = viewer.snapshot(name, nodeOptions(), 0, { labels: false, closer: name === 'joint' ? 1.05 : 0.72 }).image;
+        joints = Object.entries(pictures).map(([name, { keys, image }]) =>
+          `<figure class="gz-offer-node"><img alt="${T.nodes[name]}" src="${image}"><figcaption><b>${T.nodes[name]}</b><ol>${keys.map((k) => `<li>${T.parts[k]}</li>`).join('')}</ol></figcaption></figure>`).join('');
+      } catch (error) {
+        console.warn('Joint pictures unavailable', error);
+        pictures = {};
+      }
+    }
+    const fitting = (title, value, name) => (pictures[name] ? `<figure><figcaption><b>${title}</b> ${value}</figcaption><img alt="${title}" src="${pictures[name].plain}"></figure>` : '');
+    const fittings = [
+      fitting(O.system, walls.filter((w) => w.type === 'sliding').map(systemName).join(', '), 'track'),
+      fitting(T.handle, T.handles[state.handle], 'handle'),
+      state.stopper === 'none' ? fitting(O.fixing, '', 'corner') : fitting(T.hw.stopper, T.hwValues.stopper[state.stopper], 'stopper'),
+      fitting(O.seals, T.hwValues.seal[state.seal], 'joint')
+    ].join('');
     const renders = scene
       ? `<div class="gz-offer-images"><img alt="${T.persp}" src="${scene.snapshot('angle')}"><img alt="${T.front}" src="${scene.snapshot('outside')}"></div>`
       : '';
-    // Close-ups of the joints as configured; the offer is still complete without them.
-    let joints = '';
-    if (result.walls.some((w) => w.type === 'sliding')) {
-      try {
-        const viewer = await nodeViewer();
-        joints = nodeList().map((name) => {
-          const { keys, image } = viewer.snapshot(name, nodeOptions());
-          return `<figure class="gz-offer-node"><img alt="${T.nodes[name]}" src="${image}"><figcaption><b>${T.nodes[name]}</b><ol>${keys.map((k) => `<li>${T.parts[k]}</li>`).join('')}</ol></figcaption></figure>`;
-        }).join('');
-      } catch (error) {
-        console.warn('Joint pictures unavailable', error);
-      }
-    }
+    const list = (items) => `<ul>${items.map((t) => `<li>${t}</li>`).join('')}</ul>`;
+    const signature = (who) => `<p class="gz-offer-line"><span>${who}</span><i>${O.date}</i><i>${O.name}</i><i>${O.signature}</i></p>`;
+    const page = (body) => `<section class="gz-offer-page"><img class="gz-offer-bg" src="/images/offer-letterhead.jpg" alt=""><div class="gz-offer-body"><div class="gz-offer-fit">${body}</div></div></section>`;
+
     sheet.innerHTML = `
       <div class="gz-offer-tools"><button type="button" class="button button--mint" data-offer-print>${T.pdf}</button>
       <button type="button" class="button button--outline" data-offer-close>${T.close}</button></div>
-      <section class="gz-offer-page">${header}
+      ${page(`
+        <h1>${O.title}</h1>
+        <p class="gz-offer-name">${T.product_name} — ${[...new Set(walls.map(systemName))].join(', ')}</p>
+        <p class="gz-offer-number">${O.calculation} № ${number} · ${date}</p>
         <div class="gz-offer-client"><span>${T.client}:</span><span>${T.object}:</span></div>
-        <table class="gz-offer-items"><thead><tr><th>№</th><th>${T.itemName}</th><th>${T.sum}</th></tr></thead>
-          <tbody>${items.map(([name, value], i) => `<tr><td>${i + 1}</td><td>${name}</td><td>${value}</td></tr>`).join('')}</tbody>
-          <tfoot><tr><td></td><td>${T.grandTotal} <small>${state.installation ? T.withExtra : T.excluded}</small></td><td>${total}</td></tr></tfoot></table>
-        ${state.installation ? '' : `<p class="gz-offer-extra">${T.extraTitle}: ${T.installationExtra} — <b>${result.priced ? money(result.installationUah) : T.request}</b></p>`}
+        <table class="gz-offer-kp">${rows.join('')}<tr class="gz-offer-total"><th>${O.total}<small>${state.installation ? T.withExtra : T.excluded}</small></th><td>${total}</td></tr></table>
+        <p class="gz-offer-valid">${O.valid}</p>
+        <div class="gz-offer-two${fittings ? '' : ' is-one'}">
+          <div><h2>${O.scheme}</h2>${drawings()}</div>
+          ${fittings ? `<div><h2>${O.fittings}</h2><div class="gz-offer-fittings">${fittings}</div></div>` : ''}
+        </div>
+        <p class="gz-offer-remarks">${O.remarks}:</p>
+        <p class="gz-offer-agreed">${O.agreed}</p>
+        ${signature(O.approve)}
+      `)}
+      ${page(`
         ${renders}
-      </section>
-      <section class="gz-offer-page">${header}
-        <h2>${T.drawing}</h2>${drawings()}
-        <h2>${T.specTitle}</h2>
-        <table class="gz-offer-spec">${specLines().map((l) => row(...l.split(/: (.*)/s).slice(0, 2))).join('')}${row(T.area, `${result.areaM2.toFixed(2)} m²`)}</table>
-      </section>
-      ${joints ? `<section class="gz-offer-page">${header}<h2>${T.nodesTitle}</h2><div class="gz-offer-nodes">${joints}</div><p>${T.nodesNote}</p></section>` : ''}
-      <section class="gz-offer-page">${header}
-        <h2>${T.termsTitle}</h2>
-        <ol class="gz-offer-terms">${[...T.terms, state.installation ? T.termInstallIn : T.termInstallOut].map((t) => `<li>${t}</li>`).join('')}</ol>
-        <div class="gz-offer-sign"><span>${T.contractor}: Space Glass</span><span>${T.client}:</span></div>
-        <p class="gz-offer-link">${T.printLink}: <a href="${shareUrl()}">${shareUrl()}</a></p>
-      </section>`;
+        ${joints ? `<h2>${T.nodesTitle}</h2><div class="gz-offer-nodes">${joints}</div><p class="gz-offer-small">${T.nodesNote}</p>` : ''}
+      `)}
+      ${page(`
+        <h3>${O.noteTitle}</h3>${list(O.notes)}
+        <h3>${O.paymentTitle}</h3>${list(O.payment)}
+        <h3>${O.includesTitle}</h3>${list([...O.includes.slice(0, 4), ...(state.installation ? O.includesInstall : []), ...O.includes.slice(4)])}
+        <h3>${O.excludesTitle}</h3>${list([...O.excludes, ...(state.installation ? [] : [O.excludesInstall]), O.excludesDelivery])}
+        <h3>${O.termTitle}</h3>${list([O.term])}
+        <p class="gz-offer-supplier">${O.supplier}: </p>
+        <p class="gz-offer-agreed">${O.advance} № ${number} ${O.amount}: ______________________</p>
+        ${signature(O.paid)}${signature(O.received)}
+        <p class="gz-offer-agreed">${O.balance} № ${number} ${O.amount}: ______________________</p>
+        <p class="gz-offer-agreed">${O.accepted}</p>
+        ${signature(O.paid)}${signature(O.received)}
+        <div class="gz-offer-small">${O.footnotes.map((t) => `<p>${t}</p>`).join('')}<p>${T.printLink}: <a href="${shareUrl()}">${shareUrl()}</a></p></div>
+      `)}`;
+    sheet.style.setProperty('--z', String(Math.min(1, (window.innerWidth - 12) / 794)));
     document.body.appendChild(sheet);
     document.body.classList.add('gz-offer-open');
+    const ready = () => Promise.all([...sheet.querySelectorAll('img')].map((img) => img.decode().catch(() => {})));
     sheet.querySelector('[data-offer-close]').addEventListener('click', closeOffer);
     sheet.querySelector('[data-offer-print]').addEventListener('click', async () => {
-      await Promise.all([...sheet.querySelectorAll('img')].map((img) => img.decode().catch(() => {})));
+      await ready();
       window.print();
     });
+    await ready();
+    // Every page is one A4 sheet: a longer one (several walls) is scaled to fit.
+    for (const fit of sheet.querySelectorAll('.gz-offer-fit')) {
+      const room = fit.parentElement.clientHeight;
+      if (fit.scrollHeight > room) fit.style.zoom = String(Math.max(0.55, room / fit.scrollHeight - 0.01));
+    }
     sheet.scrollTop = 0;
   };
   $$('[data-pdf]').forEach((button) => button.addEventListener('click', openOffer));
