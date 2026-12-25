@@ -158,7 +158,7 @@ const swatches = { glass: { clear: '#d9eeec', graphite: '#4a5157', bronze: '#a57
       <div data-system-block>
         <label class="gz-label" for="gz-system">{T.system}</label>
         <select id="gz-system" data-system>
-          {SYSTEMS.filter((s) => !['fixed', 'none'].includes(s.id)).map((s) => <option value={s.id} data-type={s.type}>{s.name}</option>)}
+          {SYSTEMS.filter((s) => !['fixed', 'none'].includes(s.id)).map((s) => <option value={s.id} data-type={s.type} data-unlisted={s.unlisted ? '1' : undefined}>{s.name}</option>)}
         </select>
         <p class="gz-facts" data-facts></p>
       </div>

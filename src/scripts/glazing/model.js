@@ -12,6 +12,8 @@
 const sys = (id, name, type, maxSash, maxHeight, glassMm, priced = true) =>
   ({ id, name, type, maxSash, maxHeight, glassMm, priced });
 
+// `unlisted`: not offered in the list (owner 2026-12-25: folding = MOMENTUM and ATRIUM only), still
+// opens from links of the system pages and from projects already shared.
 export const SYSTEMS = [
   sys('sliding-slim', 'SLIDING SLIM', 'sliding', 900, 3000, '8 / 10'),
   sys('sliding-smart', 'SLIDING SMART', 'sliding', 1200, 3000, '8 / 10'),
@@ -20,12 +22,12 @@ export const SYSTEMS = [
   sys('sliding-next-flat', 'SLIDING NEXT FLAT', 'sliding', 1100, 3000, '10'),
   sys('sliding-next-all-glass', 'SLIDING NEXT ALL GLASS', 'sliding', 1100, 3000, '10'),
   sys('sliding-max-slim', 'SLIDING MAX SLIM', 'sliding', 1300, 3000, '20', false),
-  sys('tiara-max', 'TIARA MAX', 'folding', 650, 3000, '10'),
-  sys('tiara-max-slim', 'TIARA MAX SLIM', 'folding', 650, 2700, '10'),
-  sys('tiara-max-flat', 'TIARA MAX FLAT', 'folding', 650, 2700, '10'),
-  sys('tiara-max-zero', 'TIARA MAX ZERO', 'folding', 650, 2700, '10'),
-  sys('optima', 'OPTIMA', 'folding', 650, 2000, '8'),
-  sys('tiara-twin', 'TIARA TWIN', 'folding', 650, 2500, '28', false),
+  { ...sys('tiara-max', 'TIARA MAX', 'folding', 650, 3000, '10'), unlisted: true },
+  { ...sys('tiara-max-slim', 'TIARA MAX SLIM', 'folding', 650, 2700, '10'), unlisted: true },
+  { ...sys('tiara-max-flat', 'TIARA MAX FLAT', 'folding', 650, 2700, '10'), unlisted: true },
+  { ...sys('tiara-max-zero', 'TIARA MAX ZERO', 'folding', 650, 2700, '10'), unlisted: true },
+  { ...sys('optima', 'OPTIMA', 'folding', 650, 2000, '8'), unlisted: true },
+  { ...sys('tiara-twin', 'TIARA TWIN', 'folding', 650, 2500, '28', false), unlisted: true },
   // Top-hung folding systems without a floor guide (owner request 2026-12-25). Not in the site
   // catalog yet: size and sash limits follow the public calculator used as the benchmark and
   // wait for the owner's confirmation; no tariff, so the price is on request.

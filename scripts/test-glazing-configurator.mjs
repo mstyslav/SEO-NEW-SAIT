@@ -84,4 +84,5 @@ assert.deepEqual(fold('atrium', 1000, 'left'), [1700, 'left', 2, 'left,right']);
 assert.deepEqual(fold('momentum', 5000, 'left'), [5000, 'center', 6, 'center']);
 assert.deepEqual(fold('momentum', 3000, 'left', 9), [3000, 'left', 5, 'left,center,right']);
 for (const id of ['atrium', 'momentum']) assert.equal(price(normalize({ system: id }), { installation: true }, rates).totalUah, undefined, `${id}: on request`);
+assert.deepEqual(SYSTEMS.filter((s) => s.type === 'folding' && !s.unlisted).map((s) => s.id), ['momentum', 'atrium'], 'folding list');
 console.log('OK: glazing configurator (catalog limits, prices, layouts).');

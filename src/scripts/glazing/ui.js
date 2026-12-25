@@ -19,7 +19,7 @@ function init(root) {
     walls: { front: wall(5000, 5), left: wall(3000, 3), right: wall(3000, 3), back: wall(5000, 5) },
     glass: 'clear', color: '7016', handle: 'knob', installation: false, mood: 'day', dimensions: false
   };
-  const lastSystem = { sliding: 'sliding-next', folding: 'tiara-max', guillotine: 'giliotina-mono', fixed: 'fixed', none: 'none' };
+  const lastSystem = { sliding: 'sliding-next', folding: 'momentum', guillotine: 'giliotina-mono', fixed: 'fixed', none: 'none' };
   const URL_KEYS = { e: 'env', f: 'shape', h: 'height', g: 'glass', c: 'color', k: 'handle', i: 'installation' };
   const ALLOWED = { env: ENVIRONMENTS, shape: Object.keys(SHAPES), glass: Object.keys(T.glasses), color: Object.keys(T.colors), handle: Object.keys(T.handles) };
 
@@ -99,9 +99,12 @@ function init(root) {
 
     // Only the chosen category is in the list. Rebuilt, not hidden: iOS shows hidden options.
     const select = $('[data-system]');
-    if (select.dataset.shown !== w.type) {
-      select.replaceChildren(...systemOptions.filter((o) => o.dataset.type === w.type));
-      select.dataset.shown = w.type;
+    // An unlisted system appears only while it is the one the visitor arrived with.
+    const options = systemOptions.filter((o) => o.dataset.type === w.type && (!o.dataset.unlisted || o.value === w.system));
+    const shown = options.map((o) => o.value).join();
+    if (select.dataset.shown !== shown) {
+      select.replaceChildren(...options);
+      select.dataset.shown = shown;
     }
     select.value = w.system;
     $('[data-system-block]').hidden = w.type === 'fixed' || w.type === 'none';
