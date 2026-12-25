@@ -548,7 +548,10 @@ function init(root) {
     sheet.style.setProperty('--z', String(Math.min(1, (window.innerWidth - 12) / 794)));
     // Chrome and Safari on iPhone enlarge text to the phone's settings after the page is shown, which
     // breaks the A4 layout. Set from script: the CSS build drops the -webkit- form iOS reads.
-    sheet.style.setProperty('-webkit-text-size-adjust', '100%');
+    // Every element gets it, and a height limit stops WebKit from boosting long blocks of text.
+    const guard = document.createElement('style');
+    guard.textContent = '#gz-print,#gz-print *{-webkit-text-size-adjust:100%!important}#gz-print :is(p,li,th,td,h1,h2,h3,figcaption){max-height:999999px}';
+    sheet.appendChild(guard);
     document.body.appendChild(sheet);
     document.body.classList.add('gz-offer-open');
     const ready = () => Promise.all([...sheet.querySelectorAll('img')].map((img) => img.decode().catch(() => {})));
@@ -558,13 +561,21 @@ function init(root) {
       window.print();
     });
     await ready();
-    // Every page is one A4 sheet: a longer one (several walls) is scaled to fit.
+    // Every page is one A4 sheet: a longer one (several walls) is scaled to fit. Checked again when
+    // the text changes size later, as a phone browser may do, so nothing is ever cut off.
     for (const fit of sheet.querySelectorAll('.gz-offer-fit')) {
-      const room = fit.parentElement.clientHeight;
-      if (fit.scrollHeight <= room) continue;
-      const scale = Math.max(0.55, room / fit.scrollHeight - 0.01);
-      fit.style.width = `${100 / scale}%`;
-      fit.style.transform = `scale(${scale})`;
+      let scale = 1;
+      const shrink = () => {
+        const room = fit.parentElement.clientHeight;
+        const height = fit.scrollHeight;
+        if (height * scale <= room + 2 || scale <= 0.55) return;
+        scale = Math.max(0.55, room / height - 0.01);
+        fit.style.width = `${100 / scale}%`;
+        fit.style.transform = `scale(${scale})`;
+      };
+      shrink();
+      const watch = new ResizeObserver(() => requestAnimationFrame(shrink));
+      for (const child of fit.children) watch.observe(child);
     }
     sheet.scrollTop = 0;
   };
