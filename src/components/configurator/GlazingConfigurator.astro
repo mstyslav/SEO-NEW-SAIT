@@ -59,7 +59,7 @@ const T = {
       side: 'Для вузького прорізу стулки паркуються в один бік.',
       oneSide: 'Ця система відкривається тільки в один бік.'
     },
-    spec: { sliding: 'розсувне', folding: 'складне', guillotine: 'гільйотинне' }, lifts: { down: 'стулки опускаються згори вниз', up: 'стулки піднімаються знизу вгору' }, tracks: 'Напрямні', glassMm: 'Товщина скла', sill: 'мм',
+    spec: { sliding: 'розсувне', folding: 'складне', guillotine: 'гільйотинне' }, lifts: { down: 'стулки опускаються згори вниз', up: 'стулки піднімаються знизу вгору' }, stacks: { down: 'збір знизу', up: 'збір зверху' }, unitGlass: 'Склопакет', tilt: 'нижня стулка відкидається для провітрювання та миття', tracks: 'Напрямні', glassMm: 'Товщина скла', sill: 'мм',
     formTitle: 'Надіслати заявку з цим проєктом', formText: 'Отримаєте пропозицію з обраною конфігурацією. Заміри та попередній розрахунок — без зобов’язань.',
     name: 'Ім’я', phone: 'Телефон', city: 'Місто', comment: 'Коментар', sizesOwn: 'Це мої точні розміри', sizesMeasure: 'Потрібен замір / розміри приблизні',
     consent: 'Погоджуюсь із', policy: 'політикою конфіденційності', send: 'Надіслати заявку',
@@ -106,7 +106,7 @@ const T = {
       side: 'В узком проёме створки паркуются в одну сторону.',
       oneSide: 'Эта система открывается только в одну сторону.'
     },
-    spec: { sliding: 'раздвижное', folding: 'складное', guillotine: 'гильотинное' }, lifts: { down: 'створки опускаются сверху вниз', up: 'створки поднимаются снизу вверх' }, tracks: 'Направляющие', glassMm: 'Толщина стекла', sill: 'мм',
+    spec: { sliding: 'раздвижное', folding: 'складное', guillotine: 'гильотинное' }, lifts: { down: 'створки опускаются сверху вниз', up: 'створки поднимаются снизу вверх' }, stacks: { down: 'сбор снизу', up: 'сбор сверху' }, unitGlass: 'Стеклопакет', tilt: 'нижняя створка откидывается для проветривания и мытья', tracks: 'Направляющие', glassMm: 'Толщина стекла', sill: 'мм',
     formTitle: 'Отправить заявку с этим проектом', formText: 'Получите предложение с выбранной конфигурацией. Замеры и предварительный расчёт — без обязательств.',
     name: 'Имя', phone: 'Телефон', city: 'Город', comment: 'Комментарий', sizesOwn: 'Это мои точные размеры', sizesMeasure: 'Нужен замер / размеры примерные',
     consent: 'Соглашаюсь с', policy: 'политикой конфиденциальности', send: 'Отправить заявку',
@@ -201,7 +201,7 @@ const swatches = { glass: { clear: '#d9eeec', graphite: '#4a5157', bronze: '#a57
       <div data-system-block>
         <label class="gz-label" for="gz-system">{T.system}</label>
         <select id="gz-system" data-system>
-          {SYSTEMS.filter((s) => !['fixed', 'none'].includes(s.id)).map((s) => <option value={s.id} data-type={s.type} data-unlisted={s.unlisted ? '1' : undefined}>{s.name}</option>)}
+          {SYSTEMS.filter((s) => !['fixed', 'none'].includes(s.id)).map((s) => <option value={s.id} data-type={s.type} data-unlisted={s.unlisted ? '1' : undefined}>{s.lift ? `${s.name} · ${T.stacks[s.lift]}` : s.name}</option>)}
         </select>
         <p class="gz-facts" data-facts></p>
       </div>

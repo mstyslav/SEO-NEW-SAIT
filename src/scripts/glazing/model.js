@@ -38,6 +38,10 @@ export const SYSTEMS = [
   { ...sys('giliotina-mono', 'GILIOTINA MONO', 'guillotine', 3000, 3000, '8', false), lift: 'down' },
   { ...sys('giliotina-twin', 'GILIOTINA TWIN', 'guillotine', 4000, 3500, '22', false), lift: 'down' },
   { ...sys('giliotina-twin-top', 'GILIOTINA TWIN TOP', 'guillotine', 3500, 3500, '22', false), lift: 'up' },
+  // THERMO is made both ways; BALCON has a tilting bottom sash and lowers the ones above it.
+  { ...sys('giliotina-thermo', 'GILIOTINA THERMO', 'guillotine', 3000, 3000, '24', false), lift: 'down' },
+  { ...sys('giliotina-thermo-top', 'GILIOTINA THERMO', 'guillotine', 3000, 3000, '24', false), lift: 'up' },
+  { ...sys('giliotina-balcon', 'GILIOTINA BALCON', 'guillotine', 3500, 3000, '22', false), lift: 'down', tilt: true },
   // Not catalog systems: a fixed glazed wall (no tariff yet) and a wall left open.
   sys('fixed', '', 'fixed', 1000, 3000, '10', false),
   sys('none', '', 'none', 10000, 3500, '')

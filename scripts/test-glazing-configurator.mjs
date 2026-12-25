@@ -6,7 +6,8 @@ import { SYSTEMS, normalize, price, getSystem, project } from '../src/scripts/gl
 const catalog = fs.readFileSync('src/data/frameless-catalog.ts', 'utf8');
 // momentum / atrium are not in the site catalog yet (limits wait for the owner's confirmation).
 for (const s of SYSTEMS.filter((s) => !['fixed', 'none', 'momentum', 'atrium'].includes(s.id))) {
-  const start = catalog.indexOf(`"id": "${s.id}"`);
+  // The two THERMO variants share one catalog entry.
+  const start = catalog.indexOf(`"id": "${s.id.replace('thermo-top', 'thermo')}"`);
   assert.ok(start >= 0, `${s.id}: not in the catalog`);
   const specs = catalog.slice(start, catalog.indexOf('\n      }', catalog.indexOf('"specs"', start)));
   const spec = (label) => specs.match(new RegExp(`"${label}",\\s*"до ([\\d ]+) мм`))?.[1].replace(/\s/g, '');
@@ -24,7 +25,7 @@ const sliding = price(normalize({ system: 'sliding-next', width: 5000, height: 2
 assert.deepEqual([sliding.productUah, sliding.installationUah, sliding.totalUah], [124040, 33225, 157265]);
 const folding = price(normalize({ system: 'tiara-max', width: 5000, height: 2500 }), { installation: false }, rates);
 assert.deepEqual([folding.productUah, folding.installationUah, folding.totalUah], [110750, 0, 110750]);
-for (const id of ['sliding-max-slim', 'tiara-twin', 'giliotina-mono', 'giliotina-twin', 'giliotina-twin-top']) {
+for (const id of ['sliding-max-slim', 'tiara-twin', 'giliotina-mono', 'giliotina-twin', 'giliotina-twin-top', 'giliotina-thermo', 'giliotina-thermo-top', 'giliotina-balcon']) {
   assert.equal(price(normalize({ system: id }), { installation: true }, rates).totalUah, undefined, `${id}: must be price on request`);
 }
 
@@ -135,8 +136,9 @@ for (let width = 1000; width <= 10000; width += 50) {
 }
 
 // Guillotines open both ways (catalog): MONO and TWIN down, TWIN TOP up; the new system survives the link.
-assert.deepEqual(SYSTEMS.filter((s) => s.type === 'guillotine').map((s) => [s.id, s.lift]), [['giliotina-mono', 'down'], ['giliotina-twin', 'down'], ['giliotina-twin-top', 'up']]);
+assert.deepEqual(SYSTEMS.filter((s) => s.type === 'guillotine').map((s) => [s.id, s.lift]), [['giliotina-mono', 'down'], ['giliotina-twin', 'down'], ['giliotina-twin-top', 'up'], ['giliotina-thermo', 'down'], ['giliotina-thermo-top', 'up'], ['giliotina-balcon', 'down']]);
 const top = { shape: 'straight', env: 'terrace', installation: false, height: 3000, glass: 'clear', color: '7016', handle: 'knob', lock: 'none', stopper: 'none', overlap: '13', seal: 'one', jamb: 'felt', walls: { front: { system: 'giliotina-twin-top', width: 3000, sashes: 1, opening: 'center' } } };
+for (const s of SYSTEMS.filter((s) => s.type === 'guillotine')) assert.equal(decodeShort(encodeShort({ ...top, walls: { front: { ...top.walls.front, system: s.id } } })).walls.front.system, s.id);
 assert.equal(decodeShort(encodeShort(top)).walls.front.system, 'giliotina-twin-top');
 
 console.log('OK: glazing configurator (catalog limits, prices, layouts).');

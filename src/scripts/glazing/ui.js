@@ -125,9 +125,11 @@ function init(root) {
     $('[data-system-block]').hidden = w.type === 'fixed' || w.type === 'none';
     $('[data-facts]').textContent = [
       `${T.height.split(',')[0]} ≤ ${system.maxHeight} ${T.sill}`,
-      system.glassMm ? `${T.glassMm}: ${system.glassMm} ${T.sill}` : '',
+      // Over 12 mm it is an insulated glass unit, not one pane.
+      system.glassMm ? `${Number(system.glassMm) > 12 ? T.unitGlass : T.glassMm}: ${system.glassMm} ${T.sill}` : '',
       w.tracks ? `${T.tracks}: ${w.tracks}` : '',
-      system.lift ? T.lifts[system.lift] : ''
+      system.lift ? T.lifts[system.lift] : '',
+      system.tilt ? T.tilt : ''
     ].filter(Boolean).join(' · ');
     $$('[data-set]').forEach((b) => {
       const value = b.dataset.set === 'type' ? w.type : b.dataset.set === 'opening' ? w.opening : state[b.dataset.set];
