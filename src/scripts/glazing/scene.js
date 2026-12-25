@@ -6,7 +6,7 @@
  * sky occlusion) by averaging jittered frames, so rotating stays fast.
  */
 import {
-  ACESFilmicToneMapping, AdditiveBlending, Box3, BoxGeometry, BufferGeometry, CanvasTexture, Color,
+  ACESFilmicToneMapping, Box3, BoxGeometry, BufferGeometry, CanvasTexture, Color,
   CylinderGeometry, DirectionalLight, EquirectangularReflectionMapping, Group, HemisphereLight, Line,
   LineBasicMaterial, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial,
   PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, PointLight, Raycaster,
@@ -57,17 +57,6 @@ const canvasTexture = (w, h, draw) => {
   texture.colorSpace = SRGBColorSpace;
   return texture;
 };
-
-/** Soft diagonal reflections that make the panes read as glass. */
-const glareTexture = () => canvasTexture(256, 512, (g, w, h) => {
-  g.fillStyle = '#000';
-  g.fillRect(0, 0, w, h);
-  const grad = g.createLinearGradient(0, h, w, h * 0.25);
-  [[0, 0], [0.34, 0], [0.46, 0.6], [0.52, 0.05], [0.6, 0.3], [0.68, 0], [1, 0]]
-    .forEach(([stop, a]) => grad.addColorStop(stop, `rgba(255,255,255,${a})`));
-  g.fillStyle = grad;
-  g.fillRect(0, 0, w, h);
-});
 
 const labelSprite = (text) => {
   const texture = canvasTexture(512, 128, (g, w, h) => {
@@ -157,7 +146,7 @@ export async function createScene(host, { onSashTap } = {}) {
   const pmrem = new PMREMGenerator(renderer);
   scene.environment = pmrem.fromEquirectangular(panorama).texture;
 
-  const camera = new PerspectiveCamera(36, 16 / 10, 0.1, 200);
+  const camera = new PerspectiveCamera(36, 16 / 10, 0.5, 200);
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = false;
   controls.minDistance = 1.5;
@@ -199,7 +188,6 @@ export async function createScene(host, { onSashTap } = {}) {
   lawnShadow.receiveShadow = true;
   scene.add(lawnShadow);
 
-  const glareMap = glareTexture();
   let houseWall = null;
 
   const environment = new Group();
@@ -265,6 +253,7 @@ export async function createScene(host, { onSashTap } = {}) {
 
   const render = () => {
     frame = 0;
+    live = false;
     let more = false;
     if (openAmount !== openTarget) {
       const step = 0.016;
@@ -287,9 +276,12 @@ export async function createScene(host, { onSashTap } = {}) {
     if (more) invalidate();
     else settle = setTimeout(() => { if (!frame) frame = requestAnimationFrame(refine); }, 160);
   };
+  let live = false;
   const invalidate = () => {
     stopRefining();
+    if (frame && live) return;
     if (frame) cancelAnimationFrame(frame);
+    live = visible;
     frame = visible ? requestAnimationFrame(render) : 0;
   };
   controls.addEventListener('change', invalidate);
@@ -321,7 +313,7 @@ export async function createScene(host, { onSashTap } = {}) {
       if (!o.isMesh) return;
       o.castShadow = true;
       o.receiveShadow = true;
-      if (o.material.transparent || o.material.alphaTest) Object.assign(o.material, { transparent: false, alphaTest: 0.5, depthWrite: true });
+      if (o.material.transparent || o.material.alphaTest) Object.assign(o.material, { transparent: false, alphaTest: 0.5, depthWrite: true, alphaToCoverage: true });
     });
     const bounds = new Box3().setFromObject(model);
     models[name] = { model, bounds };
@@ -433,7 +425,7 @@ export async function createScene(host, { onSashTap } = {}) {
     const x = 0.5;
     const top = H + 0.34;
     const frame = std(0x1d1f22, 0.35, { metalness: 0.7 });
-    const pane = () => std(0x9db3c1, 0.03, { metalness: 1, envMapIntensity: 1.1, emissive: new Color(0xffb45e), emissiveIntensity: evening ? 0.55 : 0 });
+    const pane = () => std(0x9db3c1, 0.16, { metalness: 1, envMapIntensity: 0.9, emissive: new Color(0xffb45e), emissiveIntensity: evening ? 0.55 : 0 });
     const glow = std(0xfff2dc, 0.6, { emissive: new Color(0xffc27a), emissiveIntensity: evening ? 3 : 0.25 });
     const glazed = (w, h, cx, y, leaves) => {
       g.add(box(w + 0.1, h + 0.1, 0.06, frame, cx, y, z + 0.12));
@@ -568,7 +560,7 @@ export async function createScene(host, { onSashTap } = {}) {
   /* ---------- construction ---------- */
 
   const buildWall = (cfg, wall, materials) => {
-    const { alu, glass, edge, steel, glare } = materials;
+    const { alu, glass, edge, steel } = materials;
     const group = new Group();
     const list = [];
     const W = wall.width / 1000;
@@ -581,10 +573,6 @@ export async function createScene(host, { onSashTap } = {}) {
       pane.castShadow = false;
       pane.renderOrder = 2;
       g.add(pane);
-      const shine = new Mesh(new PlaneGeometry(width - 0.02, height - rail * 2), glare);
-      shine.position.z = 0.006;
-      shine.renderOrder = 3;
-      g.add(shine);
       g.add(box(width - 0.004, rail, 0.028, alu, 0, -height / 2 + rail / 2, 0));
       g.add(box(width - 0.004, rail, 0.028, alu, 0, height / 2 - rail / 2, 0));
       for (const x of [-width / 2 + 0.006, width / 2 - 0.006]) {
@@ -620,7 +608,7 @@ export async function createScene(host, { onSashTap } = {}) {
     group.add(box(W + jamb * 2, 0.085, depth, alu, 0, H - 0.0425, 0));
     for (const x of [-W / 2 - jamb / 2, W / 2 + jamb / 2]) group.add(box(jamb, H, depth, alu, x, H / 2, 0));
     if (wall.type === 'sliding') {
-      for (let t = 0; t < wall.tracks; t++) group.add(box(W, 0.006, 0.006, steel, 0, 0.022, (t - (wall.tracks - 1) / 2) * 0.032));
+      for (let t = 0; t < wall.tracks; t++) group.add(box(W, 0.006, 0.009, alu, 0, 0.022, (t - (wall.tracks - 1) / 2) * 0.032));
     }
 
     const sashHeight = H - 0.11;
@@ -671,15 +659,11 @@ export async function createScene(host, { onSashTap } = {}) {
     const materials = {
       alu: std(colour.hex, colour.roughness, { metalness: colour.metalness }),
       glass: new MeshPhysicalMaterial({
-        color: tint.color, roughness: tint.roughness, metalness: 0, transparent: true, opacity: tint.opacity,
-        clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.7, depthWrite: false
+        color: tint.color, roughness: Math.max(0.08, tint.roughness), metalness: 0, transparent: true, opacity: tint.opacity,
+        envMapIntensity: 0.7, depthWrite: false
       }),
-      edge: std(0x9fd8cc, 0.15, { transparent: true, opacity: 0.75, metalness: 0.2 }),
-      steel: std(0xc9ccce, 0.22, { metalness: 1 }),
-      glare: new MeshBasicMaterial({
-        map: glareMap.clone(), transparent: true, opacity: mood === 'evening' ? 0.06 : 0.1,
-        blending: AdditiveBlending, depthWrite: false, toneMapped: false
-      })
+      edge: std(0x9fc4bb, 0.6, { transparent: true, opacity: 0.35 }),
+      steel: std(0xc9ccce, 0.22, { metalness: 1 })
     };
     const { W, D } = size(cfg);
     // Each wall is built facing +z and then turned so that +z points out of the room.

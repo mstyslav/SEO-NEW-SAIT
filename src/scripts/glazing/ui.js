@@ -16,10 +16,10 @@ function init(root) {
   const state = {
     env: 'terrace', shape: 'straight', height: 2500,
     walls: { front: wall(5000, 5), left: wall(3000, 3), right: wall(3000, 3), back: wall(5000, 5) },
-    glass: 'clear', color: '7016', handle: 'knob', installation: true, mood: 'day', dimensions: false
+    glass: 'clear', color: '7016', handle: 'knob', mood: 'day', dimensions: false
   };
   const lastSystem = { sliding: 'sliding-next', folding: 'tiara-max', guillotine: 'giliotina-mono', fixed: 'fixed', none: 'none' };
-  const URL_KEYS = { e: 'env', f: 'shape', h: 'height', g: 'glass', c: 'color', k: 'handle', i: 'installation' };
+  const URL_KEYS = { e: 'env', f: 'shape', h: 'height', g: 'glass', c: 'color', k: 'handle' };
   const ALLOWED = { env: ENVIRONMENTS, shape: Object.keys(SHAPES), glass: Object.keys(T.glasses), color: Object.keys(T.colors), handle: Object.keys(T.handles) };
 
   // Restore a shared project from the link: ?f=left&front=sliding-next.5000.5.left…
@@ -27,7 +27,7 @@ function init(root) {
   for (const [key, field] of Object.entries(URL_KEYS)) {
     const value = query.get(key);
     if (value === null || (ALLOWED[field] && !ALLOWED[field].includes(value))) continue;
-    state[field] = field === 'installation' ? value === '1' : field === 'height' ? Number(value) : value;
+    state[field] = field === 'height' ? Number(value) : value;
   }
   for (const [id, target] of Object.entries(state.walls)) {
     const value = query.get(id);
@@ -50,7 +50,7 @@ function init(root) {
   const shareUrl = () => {
     const url = new URL(location.pathname, location.origin);
     for (const [key, field] of Object.entries(URL_KEYS)) {
-      url.searchParams.set(key, field === 'installation' ? (state.installation ? '1' : '0') : state[field]);
+      url.searchParams.set(key, state[field]);
     }
     for (const id of SHAPES[state.shape]) {
       const w = state.walls[id];
@@ -75,7 +75,7 @@ function init(root) {
     `${T.glass}: ${T.glasses[state.glass]}`,
     `${T.color}: ${T.colors[state.color]}`,
     `${T.handle}: ${T.handles[state.handle]}`,
-    `${T.installation}: ${state.installation ? T.included : T.none}`
+    `${T.installation}: ${T.notIncluded}`
   ];
 
   const drawings = () => result.walls
@@ -85,7 +85,8 @@ function init(root) {
   const render = (fromUser = true) => {
     if (state.env === 'interior' && state.shape === 'box') state.shape = 'u';
     if (!SHAPES[state.shape].includes(edit)) edit = 'front';
-    result = project(state, rates);
+    // Installation is calculated only to be shown apart: the price on the site never contains it.
+    result = project({ ...state, installation: true }, rates);
     state.height = result.height;
     for (const w of result.walls) {
       Object.assign(state.walls[w.id], { system: w.system, width: w.width });
@@ -134,29 +135,27 @@ function init(root) {
     $('[data-notes]').textContent = notes.map((n) => T.notes[n]).join(' ');
     $('[data-current="glass"]').textContent = T.glasses[state.glass];
     $('[data-current="color"]').textContent = T.colors[state.color];
-    $('[data-install]').checked = state.installation;
 
-    const total = result.priced ? money(result.totalUah) : T.request;
+    const total = result.priced ? money(result.productUah) : T.request;
     $('[data-wall-rows]').innerHTML = result.walls
-      .map((x) => `<div><dt>${T.wallNames[x.id]} · ${systemName(x)}</dt><dd>${x.price.priced ? money(x.price.totalUah) : T.request}</dd></div>`)
+      .map((x) => `<div><dt>${T.wallNames[x.id]} · ${systemName(x)}</dt><dd>${x.price.priced ? money(x.price.productUah) : T.request}</dd></div>`)
       .join('');
     $('[data-area]').textContent = `${result.areaM2.toFixed(2)} m²`;
-    $('[data-product-price]').textContent = result.priced ? money(result.productUah) : T.request;
-    $('[data-installation]').textContent = !state.installation ? T.none : result.priced ? money(result.installationUah) : T.request;
+    $('[data-installation]').textContent = result.priced ? money(result.installationUah) : T.request;
     $('[data-total]').textContent = total;
-    $('[data-partial]').hidden = result.priced || !result.totalUah;
-    $('[data-partial]').textContent = `${T.partial}: ${money(result.totalUah)}`;
+    $('[data-partial]').hidden = result.priced || !result.productUah;
+    $('[data-partial]').textContent = `${T.partial}: ${money(result.productUah)}`;
     $('[data-request-note]').hidden = result.priced;
-    $('[data-project]').hidden = !result.priced || !result.totalUah;
+    $('[data-project]').hidden = !result.priced || !result.productUah;
     $('[data-bar-title]').textContent = `${result.walls.length > 1 ? T.whole : systemName(w)} · ${T.kit}`;
     $('[data-bar-price]').textContent = total;
-    $('[data-bar-note]').textContent = state.installation ? T.withInstall : T.noInstall;
+    $('[data-bar-note]').textContent = T.excluded;
 
     const sizes = $('[data-sizes]:checked')?.value === 'own' ? T.sizesOwn : T.sizesMeasure;
     // "; " separates lines in the Telegram message (worker/index.ts). The link must stay here:
     // the anti-spam filter rejects links in the comment field.
     $('[data-field-config]').value = [...specLines(), sizes, `${T.printLink}: ${shareUrl()}`].join('; ');
-    $('[data-field-price]').value = total;
+    $('[data-field-price]').value = `${total} (${T.excluded})`;
 
     if (!$('[data-drawing]').hidden) $('[data-drawing]').innerHTML = drawings();
     scene?.update({ ...state, walls: result.walls });
@@ -207,7 +206,6 @@ function init(root) {
     scene?.setOpen(open, false);
   });
   $('[data-system]').addEventListener('change', (e) => { state.walls[edit].system = e.target.value; render(); });
-  $('[data-install]').addEventListener('change', (e) => { state.installation = e.target.checked; render(); });
   $$('[data-sizes]').forEach((r) => r.addEventListener('change', () => render()));
   const resize = (id, value) => {
     if (id === 'height') state.height = value;
@@ -241,7 +239,7 @@ function init(root) {
 
   // Same item shape as the other calculators, so /cart/ shows it unchanged.
   $('[data-project]').addEventListener('click', () => {
-    if (!result.priced || !result.totalUah) return;
+    if (!result.priced || !result.productUah) return;
     let project = { items: [], note: '' };
     try { project = JSON.parse(localStorage.getItem('spaceGlassProject') || '{"items":[],"note":""}'); } catch { /* broken storage: start over */ }
     if (!Array.isArray(project.items)) project.items = [];
@@ -250,8 +248,8 @@ function init(root) {
       name: T.product_name,
       category: 'frameless_glazing',
       configuration: specLines().join(' · '),
-      price: result.totalUah,
-      pricing: { locale, category: 'frameless_glazing', productName: T.product_name, parameters: structuredClone(state), areaM2: result.areaM2, productUah: result.productUah, extrasUah: 0, installationUah: result.installationUah, totalUah: result.totalUah },
+      price: result.productUah,
+      pricing: { locale, category: 'frameless_glazing', productName: T.product_name, parameters: structuredClone(state), areaM2: result.areaM2, productUah: result.productUah, extrasUah: 0, installationUah: 0, totalUah: result.productUah },
       quantity: 1
     });
     localStorage.setItem('spaceGlassProject', JSON.stringify(project));
@@ -260,35 +258,49 @@ function init(root) {
   });
 
   // "PDF": a print sheet with renders, drawing and specification; the browser saves it as PDF.
-  $('[data-pdf]').addEventListener('click', async (event) => {
-    const button = event.currentTarget;
-    button.disabled = true;
-    button.textContent = T.pdfBusy;
+  /* ---------- commercial offer: shown on screen first, then saved as PDF ---------- */
+
+  const closeOffer = () => {
     document.getElementById('gz-print')?.remove();
+    document.body.classList.remove('gz-offer-open');
+  };
+  const openOffer = () => {
+    closeOffer();
+    $('[data-viewport]').classList.remove('gz-full');
     const sheet = document.createElement('div');
     sheet.id = 'gz-print';
+    sheet.setAttribute('role', 'dialog');
+    sheet.setAttribute('aria-label', T.printTitle);
     const row = (a, b) => `<tr><td>${a}</td><td>${b}</td></tr>`;
     const images = scene
-      ? `<img alt="${T.persp}" src="${scene.snapshot('angle')}"><img alt="${T.front}" src="${scene.snapshot('outside')}">${drawings()}`
+      ? `<div class="gz-offer-images"><img alt="${T.persp}" src="${scene.snapshot('angle')}"><img alt="${T.front}" src="${scene.snapshot('outside')}"></div>${drawings()}`
       : drawings();
     sheet.innerHTML = `
+      <div class="gz-offer-tools"><button type="button" class="button button--mint" data-offer-print>${T.pdf}</button>
+      <button type="button" class="button button--outline" data-offer-close>${T.close}</button></div>
+      <div class="gz-offer-page">
       <header><div><h1>Space Glass</h1><div>${T.printTitle} · ${T.product_name}</div></div>
       <div>+38 (073) 425 14 00<br>info@space-glass.com.ua<br>space-glass.com.ua<br>${T.printDate}: ${new Date().toLocaleDateString('uk-UA')}</div></header>
+      <table class="gz-offer-price">${row(T.total, result.priced ? money(result.productUah) : T.request)}</table>
+      <p><b>${T.excluded}</b></p>
       ${images}
       <table>${specLines().map((l) => row(...l.split(/: (.*)/s).slice(0, 2))).join('')}
-      ${row(T.area, `${result.areaM2.toFixed(2)} m²`)}
-      ${result.priced ? row(T.product, money(result.productUah)) : ''}
-      ${result.priced && state.installation ? row(T.installation, money(result.installationUah)) : ''}
-      ${row(T.total, result.priced ? money(result.totalUah) : T.request)}</table>
-      <p>${T.disclaimer}</p><p>${T.printLink}: <a href="${shareUrl()}">${shareUrl()}</a></p>`;
+      ${row(T.area, `${result.areaM2.toFixed(2)} m²`)}</table>
+      <h2>${T.extraTitle}</h2>
+      <table>${row(T.installationExtra, result.priced ? money(result.installationUah) : T.request)}${row(T.delivery, T.separately)}</table>
+      <p>${T.disclaimer}</p><p>${T.printLink}: <a href="${shareUrl()}">${shareUrl()}</a></p>
+      </div>`;
     document.body.appendChild(sheet);
-    await Promise.all([...sheet.querySelectorAll('img')].map((img) => img.decode().catch(() => {})));
-    button.disabled = false;
-    button.textContent = T.pdf;
-    document.body.classList.add('gz-printing');
-    window.print();
-  });
-  window.addEventListener('afterprint', () => document.body.classList.remove('gz-printing'));
+    document.body.classList.add('gz-offer-open');
+    sheet.querySelector('[data-offer-close]').addEventListener('click', closeOffer);
+    sheet.querySelector('[data-offer-print]').addEventListener('click', async () => {
+      await Promise.all([...sheet.querySelectorAll('img')].map((img) => img.decode().catch(() => {})));
+      window.print();
+    });
+    sheet.scrollTop = 0;
+  };
+  $$('[data-pdf]').forEach((button) => button.addEventListener('click', openOffer));
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') closeOffer(); });
 
   render(false);
 
