@@ -37,10 +37,10 @@ const TERRACE = {
     left: { quad: [[44, 734], [199, 507], [199, 1204], [44, 1031]], depth: [2203, 786] }
   },
   right: {
-    file: 'scene-terrace-right.webp',
-    size: [941, 1672],
-    front: { quad: [[71, 716], [631, 657], [631, 1075], [71, 1012]], depth: [1127, 880] },
-    right: { quad: [[672, 658], [893, 766], [893, 979], [672, 1072]], depth: [-1288, 859] }
+    file: 'scene-terrace-right-2.webp',
+    size: [941, 1671],
+    front: { quad: [[52, 947], [453, 724], [453, 1374], [52, 1177]], depth: [1695, 970] },
+    right: { quad: [[529, 742], [898, 814], [898, 1246], [529, 1374]], depth: [-168, 1069] }
   },
   straight: {
     file: 'scene-terrace-straight.webp',

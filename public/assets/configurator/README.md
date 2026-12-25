@@ -7,5 +7,5 @@ no attribution required. Downloaded 2026-12-25, then resized and compressed.
 - deck / plaster / cladding / parquet: textures `wood_planks`, `white_plaster_02`,
   `wood_floor`, `herringbone_parquet`
 - *.glb: models of the same name (meshopt + WebP via gltf-transform)
-- scene-terrace-{straight,left,right,box}.webp: the owner's upright terrace pictures
+- scene-terrace-{straight,left,right-2,box}.webp: the owner's upright terrace pictures
   (2026-12-25), one per footprint of the glazing, placed by src/scripts/glazing/photo.js
