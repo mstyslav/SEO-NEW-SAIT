@@ -7,13 +7,14 @@
  */
 import {
   ACESFilmicToneMapping, AdditiveBlending, Box3, BoxGeometry, BufferGeometry, CanvasTexture, Color,
-  CylinderGeometry, DirectionalLight, EquirectangularReflectionMapping, Group, HemisphereLight, Line,
+  CylinderGeometry, DirectionalLight, EquirectangularReflectionMapping, ExtrudeGeometry, Group, HemisphereLight, Line,
   LineBasicMaterial, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial,
   PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, PointLight, Raycaster,
-  RepeatWrapping, Scene, ShadowMaterial, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, TextureLoader,
+  RepeatWrapping, Scene, ShadowMaterial, Shape, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, TextureLoader,
   TorusGeometry, Vector2, Vector3, WebGLRenderer
 } from 'three';
 import { fixatorSides } from './model.js';
+import { sectionOf, stem } from './sections.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -150,7 +151,7 @@ export async function createScene(host, { onSashTap } = {}) {
   const camera = new PerspectiveCamera(36, 16 / 10, 0.5, 200);
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = false;
-  controls.minDistance = 1.5;
+  controls.minDistance = 0.45;
   controls.maxDistance = 20;
   controls.maxPolarAngle = Math.PI * 0.51;
   // Vertical swipes keep scrolling the page on phones; horizontal drags rotate the model.
@@ -302,6 +303,12 @@ export async function createScene(host, { onSashTap } = {}) {
       else more = true;
     }
     cull();
+    // Close up the near plane moves in, so a profile is not cut open.
+    const near = camera.position.distanceTo(controls.target) < 2.2 ? 0.06 : 0.5;
+    if (camera.near !== near) {
+      camera.near = near;
+      camera.updateProjectionMatrix();
+    }
     renderer.render(scene, camera);
     hideStill();
     if (more) invalidate();
@@ -804,6 +811,100 @@ export async function createScene(host, { onSashTap } = {}) {
 
   /* ---------- construction ---------- */
 
+  /* Profiles with their real cross-section (sections.js, millimetres). */
+  const shapeOf = (points, holes = []) => {
+    const path = (list, target) => {
+      list.forEach(([u, v], i) => target[i ? 'lineTo' : 'moveTo'](u / 1000, v / 1000));
+      return target;
+    };
+    const shape = path(points, new Shape());
+    shape.holes = holes.map((hole) => path(hole, new Shape()));
+    return shape;
+  };
+  const extrusion = (shape, length, material) => {
+    const geometry = new ExtrudeGeometry(shape, { depth: length, bevelEnabled: false });
+    geometry.translate(0, 0, -length / 2);
+    const mesh = new Mesh(geometry, material);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    return mesh;
+  };
+  /** A section laid along x at height y (metres); flipped = hanging downwards from y. */
+  const run = (points, length, material, x, y, z, holes, flipped = false) => {
+    const turn = (list) => (flipped ? list.map(([u, v]) => [u, -v]) : list);
+    const mesh = extrusion(shapeOf(turn(points), (holes ?? []).map(turn)), length, material);
+    mesh.rotation.y = Math.PI / 2;
+    mesh.position.set(x, y, z);
+    return mesh;
+  };
+  const rect = (from, to, low, high) => [[from, low], [to, low], [to, high], [from, high]];
+
+  /** Threshold, head and side frames of a sliding wall with real sections. */
+  const slidingFrame = (group, section, W, H, tracks, alu) => {
+    const lanes = Math.max(3, tracks);
+    const half = (lanes * section.pitch) / 2 + 2;
+    const centres = Array.from({ length: lanes }, (_, i) => (i - (lanes - 1) / 2) * section.pitch);
+    const length = W + 0.02;
+    const rails = (y, flipped) => {
+      group.add(run(rect(-half, half, 0, section.base), length, alu, 0, y, 0, [], flipped));
+      for (const c of centres) group.add(run(stem(section.base, section.track).map(([u, v]) => [u + c, v]), length, alu, 0, y, 0, [], flipped));
+      for (const edgeU of [-half, half - 1.6]) group.add(run(rect(edgeU, edgeU + 1.6, 0, section.track * 0.7), length, alu, 0, y, 0, [], flipped));
+    };
+    rails(0, false);
+    if (section.top === 'track') rails(H, true);
+    else {
+      // A box over one channel per sash.
+      group.add(run(rect(-half, half, section.frame - 14, section.frame), length, alu, 0, H - section.frame / 1000, 0, [rect(-half + 1.6, -0.8, section.frame - 12.4, section.frame - 1.6), rect(0.8, half - 1.6, section.frame - 12.4, section.frame - 1.6)]));
+      for (let i = 0; i <= lanes; i++) {
+        const u = Math.max(-half, Math.min(half - 1.6, (i - lanes / 2) * section.pitch - 0.8));
+        group.add(run(rect(u, u + 1.6, 0, section.frame - 14), length, alu, 0, H - section.frame / 1000, 0));
+      }
+    }
+    // Side profiles: a back web with a fin between every two tracks.
+    for (const dir of [-1, 1]) {
+      group.add(box(0.012, H, half / 500, alu, dir * (W / 2 + 0.024), H / 2, 0));
+      for (let i = 0; i <= lanes; i++) {
+        const z = Math.max(-half + 0.8, Math.min(half - 0.8, (i - lanes / 2) * section.pitch));
+        group.add(box(0.027, H, 0.0016, alu, dir * (W / 2 + 0.0045), H / 2, z / 1000));
+      }
+    }
+    return { depth: half / 500, pitch: section.pitch / 1000 };
+  };
+
+  /** A sash of a sliding wall, centred on half the opening height. */
+  const slidingPanel = (section, width, H, materials) => {
+    const { alu, glass, edge, plug } = materials;
+    const g = new Group();
+    const { rail, topRail } = section;
+    const bottom = section.gap / 1000 - H / 2;
+    const top = H / 2 - (section.top === 'track' ? section.gap / 1000 : (section.frame - 16) / 1000);
+    const from = bottom + (rail.height - rail.pocket) / 1000;
+    const to = top - (topRail.height - topRail.pocket) / 1000;
+    const pane = box(width - 0.008, to - from, 0.01, glass, 0, (from + to) / 2, 0);
+    pane.castShadow = false;
+    pane.renderOrder = 2;
+    g.add(pane);
+    const long = width - 0.064;
+    g.add(run(rail.outline, long, alu, 0, bottom, 0, rail.holes));
+    if (topRail.outline) g.add(run(topRail.outline, long, alu, 0, top, 0, topRail.holes, true));
+    else {
+      const w = topRail.width / 2;
+      g.add(run([[-w, 0], [w, 0], [w, topRail.height], [5.3, topRail.height], [5.3, topRail.height - topRail.pocket], [-5.3, topRail.height - topRail.pocket], [-5.3, topRail.height], [-w, topRail.height]], long, alu, 0, top, 0, [], true));
+    }
+    // Black end pieces with the rollers close the rails.
+    const w = rail.width / 2;
+    for (const dir of [-1, 1]) {
+      const x = dir * (width / 2 - 0.017);
+      g.add(run(rect(-w, w, 4, rail.height - rail.pocket), 0.03, plug, x, bottom, 0));
+      g.add(run(rect(-w, w, rail.height - rail.pocket, rail.height), 0.03, alu, x, bottom, 0, [rect(-5.3, 5.3, rail.height - rail.pocket + 0.1, rail.height - 0.1)]));
+      g.add(run(rect(-topRail.width / 2, topRail.width / 2, 0, topRail.height - topRail.pocket), 0.03, plug, x, top, 0, [], true));
+      const strip = box(0.004, to - from, 0.012, edge, dir * (width / 2 - 0.006), (from + to) / 2, 0);
+      strip.castShadow = false;
+      g.add(strip);
+    }
+    return { g, from, to };
+  };
+
   const buildWall = (cfg, wall, materials) => {
     const { alu, glass, edge, steel, grip } = materials;
     const overlap = Number(cfg.overlap ?? 13) / 1000;
@@ -855,14 +956,19 @@ export async function createScene(host, { onSashTap } = {}) {
     const n = wall.sashes;
     const sw = W / n;
     const perSide = wall.opening === 'center' ? Math.ceil(n / 2) : n;
-    const depth = wall.type === 'sliding' ? Math.max(3, wall.tracks) * 0.032 + 0.02 : wall.type === 'guillotine' ? 0.15 : 0.06;
-    const jamb = 0.045;
+    const section = wall.type === 'sliding' ? sectionOf(wall.system) : undefined;
+    let depth = wall.type === 'sliding' ? Math.max(3, wall.tracks) * 0.032 + 0.02 : wall.type === 'guillotine' ? 0.15 : 0.06;
+    let pitch = 0.032;
+    const jamb = section ? 0.03 : 0.045;
 
-    group.add(box(W + jamb * 2, 0.018, depth, alu, 0, 0.009, 0));
-    group.add(box(W + jamb * 2, 0.085, depth, alu, 0, H - 0.0425, 0));
-    for (const x of [-W / 2 - jamb / 2, W / 2 + jamb / 2]) group.add(box(jamb, H, depth, alu, x, H / 2, 0));
+    if (section) ({ depth, pitch } = slidingFrame(group, section, W, H, wall.tracks, alu));
+    else {
+      group.add(box(W + jamb * 2, 0.018, depth, alu, 0, 0.009, 0));
+      group.add(box(W + jamb * 2, 0.085, depth, alu, 0, H - 0.0425, 0));
+      for (const x of [-W / 2 - jamb / 2, W / 2 + jamb / 2]) group.add(box(jamb, H, depth, alu, x, H / 2, 0));
+    }
     if (wall.type === 'sliding') {
-      for (let t = 0; t < wall.tracks; t++) group.add(box(W, 0.006, 0.009, alu, 0, 0.022, (t - (wall.tracks - 1) / 2) * 0.032));
+      if (!section) for (let t = 0; t < wall.tracks; t++) group.add(box(W, 0.006, 0.009, alu, 0, 0.022, (t - (wall.tracks - 1) / 2) * 0.032));
       // Fixators: at the bottom of both side profiles, on the room side (z < 0).
       if (cfg.stopper && cfg.stopper !== 'none') {
         for (const x of [-W / 2 - jamb / 2, W / 2 + jamb / 2]) {
@@ -909,17 +1015,21 @@ export async function createScene(host, { onSashTap } = {}) {
       const x = -W / 2 + sw * (i + 0.5);
       // ATRIUM and MOMENTUM hang from deeper profiles than the other systems.
       const rail = wall.system === 'atrium' || wall.system === 'momentum' ? 0.103 : undefined;
-      const g = panel(wall.type === 'sliding' ? sw + overlap : sw, sashHeight, rail);
+      const real = section && slidingPanel(section, sw + overlap, H, materials);
+      const g = real ? real.g : panel(wall.type === 'sliding' ? sw + overlap : sw, sashHeight, rail);
       // Sliding: an aluminium profile with a felt seal on every edge that meets another sash,
       // in the chosen profile colour; the edges next to the jambs stay bare.
       if (wall.type === 'sliding') {
         for (const [meets, dir] of [[i > 0, -1], [i < n - 1, 1]]) {
-          if (meets) g.add(box(0.032, sashHeight - 0.116, 0.024, alu, dir * ((sw + 0.013) / 2 - 0.016), 0, 0));
+          if (!meets) continue;
+          // Real systems: the 20 mm interlock seal profile, thin enough to pass the next sash.
+          if (real) g.add(box(0.02, real.to - real.from, 0.015, alu, dir * ((sw + overlap) / 2 - 0.01), (real.from + real.to) / 2, 0));
+          else g.add(box(0.032, sashHeight - 0.116, 0.024, alu, dir * ((sw + 0.013) / 2 - 0.016), 0, 0));
         }
       }
       // Sliding: each sash of a parking side has its own track; other types share one plane.
-      const z = wall.type === 'sliding' ? (order - (wall.tracks - 1) / 2) * 0.032 : 0;
-      g.position.set(x, sashY, z);
+      const z = wall.type === 'sliding' ? (order - (wall.tracks - 1) / 2) * pitch : 0;
+      g.position.set(x, real ? H / 2 : sashY, z);
       const side = fromRight ? -1 : 1;
       const count = wall.opening === 'center' ? (fromRight ? n - perSide : perSide) : n;
       // The leading sash carries the handle: last of a sliding stack, first (door) of a folding one.
@@ -939,12 +1049,13 @@ export async function createScene(host, { onSashTap } = {}) {
     const colour = PROFILE_COLORS[cfg.color] ?? PROFILE_COLORS['7016'];
     const tint = GLASS[cfg.glass] ?? GLASS.clear;
     const materials = {
-      alu: std(colour.hex, colour.roughness, { metalness: colour.metalness }),
+      alu: std(colour.hex, colour.roughness, { metalness: colour.metalness > 0.8 ? colour.metalness : colour.metalness * 0.45, envMapIntensity: 0.32 }),
       glass: new MeshPhysicalMaterial({
         color: tint.color, roughness: Math.max(0.08, tint.roughness), metalness: 0, transparent: true, opacity: tint.opacity,
         envMapIntensity: 0.7, depthWrite: false
       }),
       edge: std(0x9fc4bb, 0.6, { transparent: true, opacity: 0.35 }),
+      plug: std(0x1a1b1c, 0.75),
       steel: std(0xc9ccce, 0.22, { metalness: 1 }),
       // The handle takes the profile colour.
       grip: std(colour.hex, Math.max(0.2, colour.roughness - 0.15), { metalness: Math.max(0.4, colour.metalness) })
@@ -1033,6 +1144,11 @@ export async function createScene(host, { onSashTap } = {}) {
 
   const viewPosition = (name) => {
     const { W, H, D } = size(state);
+    // The close-up looks at the leading edge of a parked stack: sash rails on one side, bare tracks
+    // on the other.
+    const frontWall = state.walls.find((w) => w.id === 'front');
+    const away = frontWall?.opening === 'right' ? -1 : 1;
+    const edgeX = away * (-W / 2 + W / Math.max(1, frontWall?.sashes || 1));
     const sides = state.walls.length > 1;
     const target = new Vector3(0, H * (sides ? 0.45 : 0.54), sides ? -D * 0.35 : 0);
     const fov = (camera.fov * Math.PI) / 180;
@@ -1051,9 +1167,9 @@ export async function createScene(host, { onSashTap } = {}) {
       inside: at(Math.PI, 0.04, reach * 1.1),
       side: at(-1.15, 0.2, reach * 1.1),
       top: at(0.001, 1.3, reach * 1.25),
-      detail: new Vector3(-W / 2 + 0.3, 0.75, 1.5)
+      detail: new Vector3(edgeX + away * 0.42, 0.42, 0.42)
     };
-    const t = name === 'detail' ? new Vector3(-W / 2 + 0.45, 0.35, 0) : target;
+    const t = name === 'detail' ? new Vector3(edgeX, 0.05, 0) : target;
     return { position: views[name] ?? views.angle, target: t };
   };
 
