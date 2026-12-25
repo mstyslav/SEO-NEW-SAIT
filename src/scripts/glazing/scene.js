@@ -1188,10 +1188,11 @@ export async function createScene(host, { onSashTap } = {}) {
         }
       }
     } else {
-      // Fixed glazing is not a catalogue system: a plain frame.
-      group.add(box(W + 0.09, 0.03, depth, alu, 0, 0.015, 0));
-      group.add(box(W + 0.09, 0.05, depth, alu, 0, H - 0.025, 0));
-      for (const x of [-W / 2 - 0.0225, W / 2 + 0.0225]) group.add(box(0.045, H, depth, alu, x, H / 2, 0));
+      // Fixed glazing (owner 2026-12-25): a 20 × 20 profile at the bottom and sides, 20 × 36 on top.
+      depth = 0.02;
+      group.add(box(W, 0.02, depth, alu, 0, 0.01, 0));
+      group.add(box(W, 0.036, depth, alu, 0, H - 0.018, 0));
+      for (const dir of [-1, 1]) group.add(box(0.02, H - 0.056, depth, alu, dir * (W / 2 - 0.01), H / 2 - 0.008, 0));
     }
 
     if (sliding && cfg.stopper && cfg.stopper !== 'none') {
@@ -1276,8 +1277,15 @@ export async function createScene(host, { onSashTap } = {}) {
         railBottom = bottom;
       } else {
         g = new Group();
-        g.add(leaf(sw - 0.008, H - 0.13, 0.01, glass, 0, 0));
-        for (const y of [-H / 2 + 0.059, H / 2 - 0.079]) g.add(box(sw - 0.004, 0.058, 0.028, alu, 0, y, 0));
+        // The panes sit in the frame, with only their polished edges between them.
+        const tall = H - 0.032;
+        g.add(leaf(sw - 0.004, tall, 0.01, glass, 0, -0.004));
+        for (const [meets, dir] of [[i > 0, -1], [i < n - 1, 1]]) {
+          if (!meets) continue;
+          const strip = box(0.002, tall, 0.012, edge, dir * (sw / 2 - 0.002), -0.004, 0);
+          strip.castShadow = false;
+          g.add(strip);
+        }
       }
 
       const handleY = Math.min(1.1, H * 0.55) - H / 2;
