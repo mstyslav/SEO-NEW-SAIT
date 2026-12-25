@@ -149,6 +149,7 @@ function init(root) {
       system.glassMm ? `${Number(system.glassMm) > 12 ? T.unitGlass : T.glassMm}: ${system.glassMm} ${T.sill}` : '',
       w.tracks ? `${T.tracks}: ${w.tracks}` : '',
       system.lift ? T.lifts[system.lift] : '',
+      w.type === 'folding' ? T.folds?.[`${w.system}${w.opening === 'center' ? 'Center' : ''}`] : '',
       system.tilt ? T.tilt : ''
     ].filter(Boolean).join(' · ');
     $$('[data-set]').forEach((b) => {

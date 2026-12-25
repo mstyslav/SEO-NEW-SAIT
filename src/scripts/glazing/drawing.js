@@ -1,4 +1,4 @@
-import { fixatorSides } from './model.js';
+import { fixatorSides, foldingLeaves } from './model.js';
 
 /** Dimensioned front drawing (SVG, seen from outside) of the configured glazing. Units: mm. */
 export function drawingSvg(cfg, emptyText = '', fixators = null) {
@@ -21,7 +21,33 @@ export function drawingSvg(cfg, emptyText = '', fixators = null) {
     out.push(`<rect x="0" y="0" width="${W}" height="${H}" fill="none" stroke="#8a948f" stroke-width="${u * 0.3}" stroke-dasharray="${u * 1.5} ${u}"/>`);
     text(W / 2, H / 2, emptyText, 3);
   }
-  for (let i = 0; i < n; i++) {
+  if (type === 'folding') {
+    foldingLeaves(cfg).forEach((leaf, i) => {
+      const { from: x, width: lw } = leaf;
+      const mid = x + lw / 2;
+      out.push(`<rect x="${x}" y="0" width="${lw}" height="${H}" fill="${leaf.role === 'door' ? '#d3ece4' : '#e3f2f0'}" stroke="#17201c" stroke-width="${u * 0.22}"/>`);
+      const hinge = leaf.dir > 0 ? x : x + lw;
+      const free = leaf.dir > 0 ? x + lw : x;
+      const dashed = `stroke-dasharray="${u} ${u}"`;
+      if (leaf.role === 'door') {
+        // Swing door: the usual opening triangle, its point at the hinge side.
+        line(free, 0, hinge, H / 2, dashed);
+        line(free, H, hinge, H / 2, dashed);
+      } else if (cfg.system === 'momentum') {
+        // Hinged sashes: the zigzag they fold into.
+        const up = leaf.k % 2 === 0;
+        const jambSide = leaf.stack > 0 ? x : x + lw;
+        const innerSide = leaf.stack > 0 ? x + lw : x;
+        line(jambSide, H * (up ? 0.66 : 0.34), innerSide, H * (up ? 0.34 : 0.66), 'style="stroke:#c0392b"');
+      } else {
+        // Parking sash: it travels to the parking side.
+        arrow(mid + leaf.dir * lw * 0.28, H * 0.55, mid - leaf.dir * lw * 0.28, H * 0.55);
+      }
+      text(mid, H / 2 - u * 2, leaf.role === 'half' ? '½' : i + 1 - (foldingLeaves(cfg).slice(0, i).filter((l) => l.role === 'half').length), 2.6, 'font-weight="700"');
+      text(mid, H + u * 3.5, Math.round(lw), n > 8 ? 1.6 : 2);
+    });
+  }
+  for (let i = 0; type !== 'folding' && i < n; i++) {
     const x = i * sw;
     out.push(`<rect x="${x}" y="0" width="${sw}" height="${H}" fill="#e3f2f0" stroke="#17201c" stroke-width="${u * 0.22}"/>`);
     // vertical profile between two sliding sashes
@@ -43,14 +69,7 @@ export function drawingSvg(cfg, emptyText = '', fixators = null) {
       const toLeft = opening === 'left' || (opening === 'center' && i < Math.ceil(n / 2));
       const dir = toLeft ? -1 : 1;
       const mid = x + sw / 2;
-      if (type === 'sliding') arrow(mid - dir * sw * 0.28, H / 2, mid + dir * sw * 0.28, H / 2);
-      else {
-        // Folding sash: hinge symbol pointing to the parking side.
-        const hinge = toLeft ? x : x + sw;
-        const free = toLeft ? x + sw : x;
-        line(free, 0, hinge, H / 2, `stroke-dasharray="${u} ${u}"`);
-        line(free, H, hinge, H / 2, `stroke-dasharray="${u} ${u}"`);
-      }
+      arrow(mid - dir * sw * 0.28, H / 2, mid + dir * sw * 0.28, H / 2);
       text(mid, H / 2 - u * 2, i + 1, 2.6, 'font-weight="700"');
     }
     text(x + sw / 2, H + u * 3.5, Math.round(sw), n > 8 ? 1.6 : 2);

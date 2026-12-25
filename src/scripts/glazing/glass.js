@@ -80,16 +80,25 @@ const slidingSheet = (wall, height, options) => {
 const foldingSheet = (wall, height, options) => {
   const n = wall.sashes;
   if (wall.system === 'momentum' || wall.system === 'atrium') {
-    const side = wall.system === 'momentum' ? 31 : 30;
-    const w = Math.floor((wall.width - side * 2 - ((n - 2) * 4 + 5)) / n);
+    // Widths and pins as the two catalogues calculate them (frame width and height of the opening).
+    const momentum = wall.system === 'momentum';
+    const center = wall.opening === 'center';
     const h = height - 206;
     // Four glass pins, 72 from the sides and 39 from the top and the bottom.
     const pins = [[72, 39, 'left'], [72, h - 39, 'left'], [72, 39, 'right'], [72, h - 39, 'right']].map(([x, y, from]) => ({ d: 20, x, y, from }));
+    const panes = [];
+    if (momentum) {
+      const m = center ? 2 : 1;
+      // Without a door the gap of all linked joints is added (4 mm each), so the stacks can close.
+      const slack = center ? (n + m - 2) * 4 : 0;
+      const w = Math.floor((wall.width - 31 * 2 - ((n + m - 2) * 4 + 5) - slack - m * 60) / (n + m / 2));
+      panes.push({ w, h, qty: n, role: 'all', holes: pins }, { w: Math.floor(w / 2) + 60, h, qty: m, role: 'half', holes: pins });
+    } else {
+      const joints = center ? (n - 3) * 4 + 10 : (n - 2) * 4 + 5;
+      panes.push({ w: Math.floor((wall.width - 30 * 2 - joints) / n), h, qty: n, role: 'all', holes: pins });
+    }
     const door = handleHoles(options.handle, null).length && options.handle.startsWith('bar');
-    return {
-      panes: [{ w, h, qty: n, role: 'all', holes: pins }],
-      notes: ['tempered', door ? 'doorBar' : 'doorHandle']
-    };
+    return { panes, notes: ['tempered', door ? 'doorBar' : 'doorHandle'] };
   }
   // TIARA MAX family (hidden variants and OPTIMA are calculated the same way).
   const w = Math.floor((wall.width - 17 * 2 - (n - 1) * 5) / n) - (n > 5 ? 1 : 0);

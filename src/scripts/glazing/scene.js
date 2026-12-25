@@ -13,7 +13,7 @@ import {
   RepeatWrapping, Scene, ShadowMaterial, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, TextureLoader,
   TorusGeometry, Vector2, Vector3, WebGLRenderer
 } from 'three';
-import { fixatorSides, lockFamily, lockOf } from './model.js';
+import { fixatorSides, lockFamily, lockOf, foldingLeaves } from './model.js';
 import { foldingOf, guillotineOf, slidingOf, stem } from './sections.js';
 import { createProfiles } from './profiles.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -1162,6 +1162,7 @@ export async function createScene(host, { onSashTap } = {}) {
     const family = folding ? foldingOf(wall.system) : null;
     let depth = 0.06;
     let pitch = 0;
+    const leaves = folding ? foldingLeaves({ system: wall.system, width: W * 1000, sashes: n, opening: wall.opening }) : null;
 
     if (sliding) ({ depth, pitch } = slidingFrame(group, section, W, H, wall.tracks, alu));
     else if (folding) {
@@ -1169,6 +1170,22 @@ export async function createScene(host, { onSashTap } = {}) {
       group.add(run(family.head.outline, W + 0.04, alu, 0, H - family.head.height / 1000, 0, family.head.holes));
       if (family.floor) group.add(run(family.head.outline, W + 0.04, alu, 0, family.head.height / 1000, 0, family.head.holes, true));
       for (const dir of [-1, 1]) group.add(post(family.jamb, H, alu, dir * (W / 2 + family.side / 1000 - 0.01), H / 2, 0, -dir));
+      if (wall.system === 'atrium') {
+        // The parking: a branch of the top track, 1300 long and 686 into the room (catalogue B501461/3).
+        const tall = family.head.height / 1000;
+        for (const dir of new Set(leaves.map((l) => l.stack))) {
+          const jamb = -dir * W / 2;
+          const reach = Math.min(1.3, W / 2);
+          const piece = (length, x, z, turn = 0) => {
+            const bar = box(length, tall, 0.05, alu, x, H - tall / 2, z);
+            bar.rotation.y = turn;
+            group.add(bar);
+          };
+          piece(reach - 0.4, jamb + dir * (reach - 0.4) / 2, -0.686);
+          piece(Math.hypot(0.4, 0.686), jamb + dir * (reach - 0.2), -0.343, -dir * Math.atan2(0.686, 0.4));
+          piece(0.05, jamb + dir * 0.03, -0.343, Math.PI / 2);
+        }
+      }
     } else {
       // Fixed glazing is not a catalogue system: a plain frame.
       group.add(box(W + 0.09, 0.03, depth, alu, 0, 0.015, 0));
@@ -1194,14 +1211,16 @@ export async function createScene(host, { onSashTap } = {}) {
     }
 
     const perSide = wall.opening === 'center' ? Math.ceil(n / 2) : n;
-    for (let i = 0; i < n; i++) {
+    for (let i = 0; i < (leaves ? leaves.length : n); i++) {
+      const fold = leaves?.[i];
+      const lw = fold ? fold.width / 1000 : sw;
       const fromRight = wall.opening === 'right' || (wall.opening === 'center' && i >= perSide);
       const order = fromRight ? n - 1 - i : i;
-      const x = -W / 2 + sw * (i + 0.5);
-      const side = fromRight ? -1 : 1;
+      const x = fold ? -W / 2 + fold.from / 1000 + lw / 2 : -W / 2 + sw * (i + 0.5);
+      const side = fold ? fold.dir : fromRight ? -1 : 1;
       const count = wall.opening === 'center' ? (fromRight ? n - perSide : perSide) : n;
       // The leading sash carries the handle: last of a sliding stack, first (door) of a folding one.
-      const leading = sliding ? order === count - 1 : order === 0;
+      const leading = fold ? fold.leading : sliding ? order === count - 1 : order === 0;
       let g;
       let face = 0.005;
       let z = 0;
@@ -1240,14 +1259,14 @@ export async function createScene(host, { onSashTap } = {}) {
         const top = H / 2 - family.top / 1000;
         const from = bottom + (sash.height - sash.pocket) / 1000;
         const to = top - (sash.height - sash.pocket) / 1000;
-        g.add(leaf(sw - 0.004, to - from, family.glass / 1000, glass, 0, (from + to) / 2));
-        g.add(run(sash.outline, sw - 0.012, alu, 0, bottom, 0, sash.holes));
-        g.add(run(sash.outline, sw - 0.012, alu, 0, top, 0, sash.holes, true));
+        g.add(leaf(lw - 0.004, to - from, family.glass / 1000, glass, 0, (from + to) / 2));
+        g.add(run(sash.outline, lw - 0.012, alu, 0, bottom, 0, sash.holes));
+        g.add(run(sash.outline, lw - 0.012, alu, 0, top, 0, sash.holes, true));
         const half = sash.width / 2;
         for (const dir of [-1, 1]) {
-          const cx = dir * (sw / 2 - 0.0035);
+          const cx = dir * (lw / 2 - 0.0035);
           for (const [y, flip] of [[bottom, false], [top, true]]) g.add(run(rect(-half, half, 0, sash.height), 0.006, plug, cx, y, 0, [], flip));
-          const strip = box(0.003, to - from, 0.012, edge, dir * (sw / 2 - 0.002), (from + to) / 2, 0);
+          const strip = box(0.003, to - from, 0.012, edge, dir * (lw / 2 - 0.002), (from + to) / 2, 0);
           strip.castShadow = false;
           g.add(strip);
         }
@@ -1261,18 +1280,24 @@ export async function createScene(host, { onSashTap } = {}) {
       }
 
       const handleY = Math.min(1.1, H * 0.55) - H / 2;
-      if (leading && (sliding || folding) && !(sliding && section.stile)) addHandle(g, cfg, side * (sw / 2 - 0.1), handleY, face, materials);
-      if (folding && leading) addGlassLock(g, side * (sw / 2), side, handleY - (cfg.handle === 'bar' || cfg.handle === 'bar600' ? 0 : 0.1), materials);
-      if (folding && !leading) {
+      if (leading && (sliding || folding) && !(sliding && section.stile)) addHandle(g, cfg, side * (lw / 2 - 0.1), handleY, face, materials);
+      // MOMENTUM: hinges between the linked sashes, on the face that closes as they fold.
+      if (folding && wall.system === 'momentum' && fold.role !== 'door' && fold.k < fold.count - (wall.opening === 'center' ? 1 : 2)) {
+        const face2 = (fold.k % 2 ? -1 : 1) * (family.sash.width / 2000 + 0.006);
+        for (const y of [-H / 2 + 0.1, H / 2 - 0.16]) g.add(rod(0.011, 0.07, steel, fold.stack * lw / 2, y, face2, 'y'), box(0.05, 0.06, 0.006, steel, fold.stack * lw / 2, y, face2));
+      }
+      // One glass lock where two leaves meet.
+      if (folding && leading && !(wall.opening === 'center' && fold.stack < 0)) addGlassLock(g, side * (lw / 2), side, handleY - (cfg.handle === 'bar' || cfg.handle === 'bar600' ? 0 : 0.1), materials);
+      if (folding && !leading && fold.role !== 'door') {
         // Sash fixator B8501438 on the bottom profile, its pin going down.
-        const lx = side * (sw / 2 - 0.09);
+        const lx = side * (lw / 2 - 0.09);
         g.add(box(0.035, 0.07, 0.012, plug, lx, railBottom + 0.05, -(railFace + 0.006)), rod(0.008, 0.012, steel, lx, railBottom + 0.065, -(railFace + 0.016), 'z'), rod(0.006, 0.03, steel, lx, railBottom + 0.004, -(railFace + 0.008)));
       }
       if (sliding) addLock(g, { family: lockFamily(wall.system), lock: lockOf(wall, cfg.lock), section, sw, side, leading, meeting: wall.opening === 'center' && order === count - 1, lockY: handleY, railBottom, railFace, H }, materials);
 
       g.position.set(x, H / 2, z);
       group.add(g);
-      list.push({ group: g, type: wall.type, x, z, order, side, sw, count, W });
+      list.push({ group: g, type: wall.type, x, z, order, side, sw: lw, count, W, fold, momentum: wall.system === 'momentum', center: wall.opening === 'center' });
     }
     return { group, list };
   };
@@ -1329,12 +1354,35 @@ export async function createScene(host, { onSashTap } = {}) {
         const parked = s.side * (-s.W / 2 + s.sw / 2 + s.order * 0.025);
         s.group.position.x = s.x + (parked - s.x) * ease(openAmount);
       } else if (s.type === 'folding') {
-        // Sashes turn 90° one after another and stack at the parking side, inside.
-        const local = ease(clamp01(openAmount * (s.count + 1) / 2 - s.order / 2));
-        const parked = s.side * (-s.W / 2 + 0.035 + s.order * 0.048);
-        s.group.position.x = s.x + (parked - s.x) * local;
-        s.group.position.z = s.z + (-s.sw / 2 - 0.02 - s.z) * local;
-        s.group.rotation.y = s.side * (Math.PI / 2) * local;
+        const { k, count, stack, role } = s.fold;
+        const jamb = -stack * s.W / 2;
+        if (role === 'door') {
+          // The swing door turns on its own jamb, before anything else moves.
+          const p = ease(clamp01(s.momentum ? openAmount * 4 : openAmount * count));
+          const turn = (Math.PI / 2) * p;
+          const hinge = -s.side * s.W / 2 + s.side * 0.03;
+          const arm = s.sw / 2 - 0.03;
+          s.group.position.x = hinge + s.side * arm * Math.cos(turn);
+          s.group.position.z = -arm * Math.sin(turn);
+          s.group.rotation.y = s.side * turn;
+        } else if (s.momentum) {
+          // Concertina: every sash keeps its middle on the track, the half sash pivots at the jamb.
+          const p = ease(s.center ? openAmount : clamp01((openAmount - 0.25) / 0.75));
+          const full = role === 'half' ? s.sw * 2 : s.sw;
+          const turn = Math.acos(Math.min(1, 0.075 / full)) * p;
+          s.group.position.x = jamb + stack * (0.035 * p + Math.cos(turn) * (role === 'half' ? full / 4 : k * full));
+          s.group.position.z = role === 'half' ? -(full / 4) * Math.sin(turn) : 0;
+          s.group.rotation.y = stack * turn * (k % 2 ? -1 : 1);
+        } else {
+          // One after another: run along the track to the parking, then turn across it.
+          const p = clamp01(openAmount * count - k);
+          const slide = ease(clamp01(p / 0.6));
+          const q = ease(clamp01((p - 0.6) / 0.4));
+          const park = jamb + stack * (0.12 + k * 0.075);
+          s.group.position.x = s.x + (park + stack * (s.sw / 2) - s.x) * slide - stack * (s.sw / 2) * q;
+          s.group.position.z = -0.343 * q;
+          s.group.rotation.y = stack * (Math.PI / 2) * q;
+        }
       }
     }
   }

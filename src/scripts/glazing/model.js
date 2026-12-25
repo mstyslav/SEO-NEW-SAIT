@@ -28,11 +28,12 @@ export const SYSTEMS = [
   { ...sys('tiara-max-zero', 'TIARA MAX ZERO', 'folding', 650, 2700, '10'), unlisted: true },
   { ...sys('optima', 'OPTIMA', 'folding', 650, 2000, '8'), unlisted: true },
   { ...sys('tiara-twin', 'TIARA TWIN', 'folding', 650, 2500, '28', false), unlisted: true },
-  // Top-hung folding systems without a floor guide (owner request 2026-12-25). Not in the site
-  // catalog yet: size and sash limits follow the public calculator used as the benchmark and
-  // wait for the owner's confirmation; no tariff, so the price is on request.
-  { ...sys('momentum', 'MOMENTUM', 'folding', 900, 3000, '10', false), layout: { min: 2, side: 5, center: 10, minWidth: 1000 } },
-  { ...sys('atrium', 'ATRIUM', 'folding', 1000, 3000, '10', false), layout: { min: 2, side: 8, center: 0, minWidth: 1700 } },
+  // Top-hung folding systems without a floor guide, limits from their technical catalogues:
+  // MOMENTUM is a swing door plus hinged sashes with a half sash at the jamb (no more than 5.5 linked
+  // sashes, 600-900 mm); ATRIUM is a swing door plus sashes that park one by one (door + 7 per side,
+  // glass from 830 mm). No tariff, so the price is on request.
+  { ...sys('momentum', 'MOMENTUM', 'folding', 900, 3000, '10', false), layout: { min: 2, side: 6, center: 10, minWidth: 1500, minLeaf: 600, half: true } },
+  { ...sys('atrium', 'ATRIUM', 'folding', 1200, 3000, '10', false), layout: { min: 2, side: 8, center: 16, centerMin: 4, minWidth: 1700, minLeaf: 830 } },
   // `lift`: where the moving sashes collect (site catalog): MONO and TWIN lower them into a glass
   // balustrade, TWIN TOP raises them and frees the passage.
   { ...sys('giliotina-mono', 'GILIOTINA MONO', 'guillotine', 3000, 3000, '8', false), lift: 'down' },
@@ -83,6 +84,40 @@ function slidingWidth(width, leaf) {
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const toInt = (v, fallback) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Math.round(Number(v)) : fallback);
 
+/** Half sashes of a folding wall: MOMENTUM has one at every jamb its sashes fold to. */
+const halvesOf = (rules, opening) => (rules.half ? (opening === 'center' ? 2 : 1) : 0);
+
+/**
+ * Leaves of a folding wall, left to right, seen from outside (mm). `dir` is +1 when the leaf turns or
+ * folds towards the left jamb, -1 towards the right; `k` counts from that jamb.
+ *   ATRIUM: the swing door stands at the parking side, the other sashes follow it into the parking.
+ *   MOMENTUM: half sash at the jamb of the stack, then hinged sashes; with one stack the last full
+ *     sash is a swing door on the opposite jamb. From the centre there are two hinged stacks.
+ */
+export function foldingLeaves({ system, width, sashes, opening }) {
+  const rules = getSystem(system).layout ?? {};
+  const halves = halvesOf(rules, opening);
+  const sw = width / (sashes + halves / 2);
+  const center = opening === 'center';
+  const stacks = center
+    ? [{ dir: 1, n: Math.ceil(sashes / 2) }, { dir: -1, n: Math.floor(sashes / 2) }]
+    : [{ dir: opening === 'right' ? -1 : 1, n: sashes }];
+  const leaves = [];
+  for (const { dir, n } of stacks) {
+    const count = n + (rules.half ? 1 : 0);
+    let at = 0;
+    for (let k = 0; k < count; k++) {
+      const half = rules.half && k === 0;
+      const size = half ? sw / 2 : sw;
+      const from = dir > 0 ? at : width - at - size;
+      const door = rules.half ? !center && k === count - 1 : k === 0;
+      leaves.push({ from, width: size, k, count, stack: dir, dir: door && rules.half ? -dir : dir, role: door ? 'door' : half ? 'half' : 'full', leading: rules.half ? k === count - 1 : k === 0 });
+      at += size;
+    }
+  }
+  return leaves.sort((a, b) => a.from - b.from);
+}
+
 /** Turns any user / URL input into a buildable configuration. `notes` lists what had to change. */
 export function normalize(input) {
   const system = getSystem(input.system);
@@ -92,7 +127,7 @@ export function normalize(input) {
   const leaf = system.type === 'sliding' ? Math.min(system.maxSash, SLIDING_MAX_LEAF) : system.maxSash;
   const rules = system.layout;
   const width = rules
-    ? clamp(rawW, rules.minWidth, Math.min(LIMITS.maxWidth, leaf * Math.max(rules.side, rules.center)))
+    ? clamp(rawW, rules.minWidth, Math.min(LIMITS.maxWidth, leaf * Math.max(rules.side + halvesOf(rules, 'left') / 2, rules.center + halvesOf(rules, 'center') / 2)))
     : system.type === 'sliding' ? slidingWidth(rawW, leaf) : clamp(rawW, LIMITS.minWidth, LIMITS.maxWidth);
   const height = clamp(rawH, LIMITS.minHeight, system.maxHeight);
   if (width !== rawW) notes.push('width');
@@ -130,17 +165,17 @@ export function normalize(input) {
     sashes = options.find((n) => n >= wanted) ?? options.at(-1);
     [minSashes, maxSashes] = [options[0], options.at(-1)];
   } else if (rules) {
-    // Sash count limits depend on the parking side; a system without centre opening has center: 0.
-    const needed = Math.ceil(width / system.maxSash);
-    openings = OPENINGS.filter((o) => needed <= (o === 'center' ? rules.center : rules.side));
+    // Sash count limits depend on the side and on the catalogue sash widths.
+    const least = (o) => Math.max(o === 'center' ? rules.centerMin ?? rules.min : rules.min, Math.ceil(width / system.maxSash - halvesOf(rules, o) / 2));
+    const most = (o) => Math.min(o === 'center' ? rules.center : rules.side, Math.floor(width / rules.minLeaf - halvesOf(rules, o) / 2));
+    openings = OPENINGS.filter((o) => least(o) <= (o === 'center' ? rules.center : rules.side) && (o !== 'center' || least(o) <= most(o)));
     if (!openings.includes(opening)) {
-      notes.push(opening !== 'center' ? 'center' : rules.center ? 'side' : 'oneSide');
+      notes.push(opening !== 'center' ? 'center' : 'side');
       opening = openings[0];
     }
-    const cap = opening === 'center' ? rules.center : rules.side;
-    minSashes = Math.max(rules.min, needed);
-    maxSashes = Math.max(minSashes, Math.min(cap, Math.floor(width / MIN_SASH)));
-    const wanted = toInt(input.sashes, Math.round(width / 850));
+    minSashes = least(opening);
+    maxSashes = Math.max(minSashes, most(opening));
+    const wanted = toInt(input.sashes, Math.round(width / ((rules.minLeaf + system.maxSash) / 2) - halvesOf(rules, opening) / 2));
     sashes = clamp(wanted, minSashes, maxSashes);
   } else {
     minSashes = Math.max(2, Math.ceil(width / system.maxSash));
@@ -164,7 +199,7 @@ export function normalize(input) {
     options,
     layouts,
     openings,
-    sashWidth: sashes ? Math.round(width / sashes) : 0,
+    sashWidth: sashes ? Math.round(width / (sashes + (rules ? halvesOf(rules, opening) / 2 : 0))) : 0,
     opening,
     tracks,
     notes

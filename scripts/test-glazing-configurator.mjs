@@ -2,7 +2,7 @@
 import { glassSheet } from '../src/scripts/glazing/glass.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { SYSTEMS, normalize, price, getSystem, project, standardColor } from '../src/scripts/glazing/model.js';
+import { SYSTEMS, normalize, price, getSystem, project, standardColor, foldingLeaves } from '../src/scripts/glazing/model.js';
 
 const catalog = fs.readFileSync('src/data/frameless-catalog.ts', 'utf8');
 // momentum / atrium are not in the site catalog yet (limits wait for the owner's confirmation).
@@ -37,7 +37,8 @@ for (const s of SYSTEMS.filter((s) => s.id !== 'none')) {
       const c = normalize({ system: s.id, width, height: 9999, sashes: 99, opening });
       assert.ok(c.width >= 1000 && c.width <= 10000 && c.height <= getSystem(s.id).maxHeight, s.id);
       assert.ok(c.sashes >= 1 && c.sashes >= c.minSashes && c.sashes <= c.maxSashes, `${s.id} ${width} sashes ${c.sashes}`);
-      assert.ok(c.width / c.sashes <= s.maxSash + 0.5, `${s.id} ${width}: sash too wide`);
+      // MOMENTUM counts its half sashes in the width.
+      assert.ok(c.sashWidth <= s.maxSash + 0.5, `${s.id} ${width}: sash too wide`);
     }
   }
 }
@@ -85,11 +86,22 @@ assert.deepEqual([next(5000, 'left'), next(5000, 'center'), next(3000, 'right'),
 assert.deepEqual([normalize({ system: 'sliding-next', width: 1500 }).width, normalize({ system: 'sliding-slim', width: 2800 }).width], [1800, 2700]);
 // ATRIUM and MOMENTUM: price on request, their own parking limits.
 const fold = (system, width, opening, sashes) => { const c = normalize({ system, width, opening, sashes }); return [c.width, c.opening, c.sashes, c.openings.join()]; };
-assert.deepEqual(fold('atrium', 5000, 'center'), [5000, 'left', 6, 'left,right']);
-assert.deepEqual(fold('atrium', 10000, 'right'), [8000, 'right', 8, 'left,right']);
+assert.deepEqual(fold('atrium', 5000, 'center'), [5000, 'center', 5, 'left,center,right']);
+assert.deepEqual(fold('atrium', 10000, 'right'), [10000, 'center', 10, 'center']);
 assert.deepEqual(fold('atrium', 1000, 'left'), [1700, 'left', 2, 'left,right']);
-assert.deepEqual(fold('momentum', 5000, 'left'), [5000, 'center', 6, 'center']);
-assert.deepEqual(fold('momentum', 3000, 'left', 9), [3000, 'left', 5, 'left,center,right']);
+// MOMENTUM: no more than 5.5 linked sashes, 600-900 mm, plus the door on one side.
+assert.deepEqual(fold('momentum', 8000, 'left'), [8000, 'center', 10, 'center']);
+assert.deepEqual(fold('momentum', 3000, 'left', 9), [3000, 'left', 4, 'left,center,right']);
+{
+  const roles = (system, opening, sashes) => foldingLeaves({ system, width: 4500, sashes, opening }).map((l) => `${l.role[0]}${l.dir > 0 ? '<' : '>'}`).join(' ');
+  assert.equal(roles('momentum', 'left', 4), 'h< f< f< f< d>');
+  assert.equal(roles('momentum', 'right', 4), 'd< f> f> f> h>');
+  assert.equal(roles('momentum', 'center', 4), 'h< f< f< f> f> h>');
+  assert.equal(roles('atrium', 'left', 4), 'd< f< f< f<');
+  assert.equal(roles('atrium', 'center', 4), 'd< f< f> d>');
+  const total = foldingLeaves({ system: 'momentum', width: 4500, sashes: 4, opening: 'left' }).reduce((sum, l) => sum + l.width, 0);
+  assert.equal(Math.round(total), 4500);
+}
 for (const id of ['atrium', 'momentum']) assert.equal(price(normalize({ system: id }), { installation: true }, rates).totalUah, undefined, `${id}: on request`);
 assert.deepEqual(SYSTEMS.filter((s) => s.type === 'folding' && !s.unlisted).map((s) => s.id), ['momentum', 'atrium'], 'folding list');
 // Hardware: only priced options are added, the rest are listed as pending, quantities per rule.
@@ -180,7 +192,7 @@ console.log('OK: glazing configurator (catalog limits, prices, layouts).');
   // MAX SLIM: (4000 - 176) / 4 = 956, H - 200
   assert.deepEqual([pane('sliding-max-slim').panes[0].w, pane('sliding-max-slim').panes[0].h], [956, 2300]);
   assert.equal(pane('sliding-slim').panes.reduce((n, p) => n + p.qty, 0), 4);
-  // ATRIUM: (3000 - 60 - (2*4 + 5)) / 4 = 731.75; MOMENTUM takes 31
-  const fold = (system) => glassSheet({ type: 'folding', system, width: 3000, sashes: 4 }, 2500, { handle: 'bar' }).panes[0];
-  assert.deepEqual([fold('atrium').w, fold('atrium').h, fold('momentum').w], [731, 2294, 731]);
+  // ATRIUM: (3000 - 60 - (2*4 + 5)) / 4 = 731.75; MOMENTUM: (3000 - 62 - 17 - 60) / 4.5 = 635.8, half 377
+  const fold = (system) => glassSheet({ type: 'folding', system, width: 3000, sashes: 4, opening: 'left' }, 2500, { handle: 'bar' }).panes[0];
+  assert.deepEqual([fold('atrium').w, fold('atrium').h, fold('momentum').w], [731, 2294, 635]);
 }
