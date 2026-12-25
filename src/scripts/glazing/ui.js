@@ -130,6 +130,14 @@ function init(root) {
       b.setAttribute('aria-pressed', String(b.dataset.value === value));
       if (b.dataset.set === 'opening') b.disabled = !w.openings.includes(b.dataset.value);
     });
+    // Why a sliding side is greyed out, next to the buttons themselves.
+    const why = $('[data-side-why]');
+    why.hidden = w.type !== 'sliding' || w.openings.length === 3;
+    if (!why.hidden) {
+      const leaf = Math.min(1200, system.maxSash);
+      why.textContent = (w.openings.includes('left') ? T.noCenter : T.noSide)
+        .replace('{system}', system.name).replace('{leaf}', leaf).replace('{max}', 5 * leaf);
+    }
     $('[data-set="shape"][data-value="box"]').hidden = state.env === 'interior';
     $('[data-wall-block]').hidden = result.walls.length < 2;
     $$('[data-wall]').forEach((b) => {
