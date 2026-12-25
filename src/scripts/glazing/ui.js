@@ -530,8 +530,8 @@ function init(root) {
         <p class="gz-offer-agreed">${O.balance} № ${number} ${O.amount}: ______________________</p>
         <p class="gz-offer-agreed">${O.accepted}</p>
         ${paid(O.paid)}${paid(O.received)}
-        <div class="gz-offer-small">${O.footnotes.map((t) => `<p>${t}</p>`).join('')}<p>${T.printLink}: <a href="${shareUrl()}">${shareUrl()}</a></p></div>
-      `, 'is-blank')}`;
+        <div class="gz-offer-small gz-offer-foot">${O.footnotes.map((t) => `<p>${t}</p>`).join('')}<p>${T.printLink}: <a href="${shareUrl()}">${shareUrl()}</a></p></div>
+      `, 'is-blank is-last')}`;
     sheet.style.setProperty('--z', String(Math.min(1, (window.innerWidth - 12) / 794)));
     document.body.appendChild(sheet);
     document.body.classList.add('gz-offer-open');

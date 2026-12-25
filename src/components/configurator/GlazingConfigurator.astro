@@ -488,6 +488,14 @@ const swatches = { glass: { clear: '#d9eeec', graphite: '#4a5157', bronze: '#a57
   #gz-print .is-blank .gz-offer-small p{margin:0!important}
   #gz-print .is-blank a{color:#000}
   .gz-offer-page.is-blank.is-first .gz-offer-body{top:118px}
+  /* The last page as on the blank: large text over the whole sheet, the starred notes at its foot. */
+  .gz-offer-page.is-blank.is-last .gz-offer-body{bottom:74px}
+  #gz-print .is-last .gz-offer-fit{display:flex;flex-direction:column;min-height:100%;font-size:13.6px;line-height:1.4}
+  #gz-print .is-last h3{font-size:13.6px!important;line-height:1.4!important}
+  #gz-print .is-last .gz-offer-agreed{margin-top:15px!important}
+  #gz-print .is-last .gz-offer-line{margin-top:20px!important}
+  #gz-print .is-last .gz-offer-fit>*{flex:none}
+  #gz-print .is-last .gz-offer-foot{margin-top:auto;padding-top:10px;font-size:11.6px;line-height:1.36}
   #gz-print .is-first h1{font-family:inherit;font-size:14px!important;font-style:italic;color:#000}
   #gz-print .is-first .gz-offer-name{font-weight:400;font-size:13px;margin:6px 0}
   #gz-print .is-first .gz-offer-number{font-style:italic;font-weight:700;font-size:13px;color:#000;margin:0 0 8px}
