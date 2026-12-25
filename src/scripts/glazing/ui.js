@@ -1,6 +1,7 @@
 /** Wires the controls of GlazingConfigurator.astro to the model, the drawing and the 3D scene. */
 import { project, getSystem, SHAPES, ENVIRONMENTS } from './model.js';
 import { drawingSvg } from './drawing.js';
+import { encode, decode } from './link.js';
 
 const root = document.querySelector('[data-gz]');
 if (root) init(root);
@@ -22,7 +23,7 @@ function init(root) {
   const URL_KEYS = { e: 'env', f: 'shape', h: 'height', g: 'glass', c: 'color', k: 'handle', i: 'installation' };
   const ALLOWED = { env: ENVIRONMENTS, shape: Object.keys(SHAPES), glass: Object.keys(T.glasses), color: Object.keys(T.colors), handle: Object.keys(T.handles) };
 
-  // Restore a shared project from the link: ?f=left&front=sliding-next.5000.5.left…
+  // Restore a shared project: ?p=… (link.js), or the long form of links sent before it.
   const query = new URLSearchParams(location.search);
   for (const [key, field] of Object.entries(URL_KEYS)) {
     const value = query.get(key);
@@ -34,6 +35,12 @@ function init(root) {
     if (!value) continue;
     const [system, width, sashes, opening] = value.split('.');
     Object.assign(target, { system, width: Number(width), sashes: Number(sashes), opening });
+  }
+  const saved = query.get('p') && decode(query.get('p'));
+  if (saved) {
+    const { walls, ...rest } = saved;
+    Object.assign(state, rest);
+    Object.assign(state.walls, walls);
   }
   // Short form for links from system pages: ?s=sliding-slim
   if (query.get('s')) state.walls.front.system = query.get('s');
@@ -47,17 +54,7 @@ function init(root) {
   const current = () => result.walls.find((w) => w.id === edit);
   const systemName = (w) => (w.type === 'none' ? T.types.none : w.type === 'fixed' ? T.fixedName : getSystem(w.system).name);
 
-  const shareUrl = () => {
-    const url = new URL(location.pathname, location.origin);
-    for (const [key, field] of Object.entries(URL_KEYS)) {
-      url.searchParams.set(key, field === 'installation' ? (state.installation ? '1' : '0') : state[field]);
-    }
-    for (const id of SHAPES[state.shape]) {
-      const w = state.walls[id];
-      url.searchParams.set(id, [w.system, w.width, w.sashes, w.opening].join('.'));
-    }
-    return url.href;
-  };
+  const shareUrl = () => `${location.origin}${location.pathname}?p=${encode(state)}`;
 
   const wallLine = (w) => {
     const parts = [systemName(w)];
@@ -164,7 +161,7 @@ function init(root) {
 
     if (!$('[data-drawing]').hidden) $('[data-drawing]').innerHTML = drawings();
     scene?.update({ ...state, walls: result.walls });
-    if (fromUser) history.replaceState(null, '', shareUrl());
+    if (fromUser && location.search) history.replaceState(null, '', location.pathname);
   };
 
   const showOpen = (value) => {

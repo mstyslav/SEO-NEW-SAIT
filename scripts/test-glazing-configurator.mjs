@@ -51,4 +51,13 @@ assert.deepEqual(u.map((w) => w.width), [5000, 3000, 3000, 5000], 'opposite wall
 // Configurator installation: $70 × 46 UAH × 12.5 m² = 40 250; construction stays 124 040.
 const own = price(normalize({ system: 'sliding-next', width: 5000, height: 2500 }), { installation: true }, { ...rates, installationUsdM2: 70, installationRateUah: 46 });
 assert.deepEqual([own.productUah, own.installationUah, own.totalUah], [124040, 40250, 164290]);
+// Short links: every system survives the round trip and the owner's example stays short.
+const { encode, decode } = await import('../src/scripts/glazing/link.js');
+for (const s of SYSTEMS) {
+  const saved = { shape: 'straight', env: 'interior', installation: true, height: 2400, glass: 'bronze', color: '9005', handle: 'bar', walls: { front: { system: s.id, width: 4321, sashes: 4, opening: 'center' } } };
+  assert.deepEqual(decode(encode(saved)), saved, `${s.id}: link`);
+}
+const gt = (width, sashes) => ({ system: 'giliotina-twin', width, sashes, opening: 'left' });
+assert.equal(encode({ shape: 'u', env: 'terrace', installation: true, height: 2500, glass: 'clear', color: '7016', handle: 'knob', walls: { front: gt(5000, 2), left: gt(3000, 1), right: gt(3000, 1) } }), 'um-2500-gt5000x2-gt3000x1-gt3000x1');
+for (const bad of ['', 'x', 'u-2500', 's-2500-zz1x1', 's-abc-sn5000x5']) assert.equal(decode(bad), null, `bad link ${bad}`);
 console.log('OK: glazing configurator (catalog limits, prices, layouts).');
