@@ -196,7 +196,7 @@ const swatches = { glass: { clear: '#d9eeec', graphite: '#4a5157', bronze: '#a57
         </div>
       </div>
       <div class="gz-types">
-        {TYPES.map((t) => <button type="button" data-set="type" data-value={t}>{T.types[t as keyof typeof T.types]}</button>)}
+        {TYPES.filter((t) => t !== 'none').map((t) => <button type="button" data-set="type" data-value={t}>{T.types[t as keyof typeof T.types]}</button>)}
       </div>
       <div data-system-block>
         <label class="gz-label" for="gz-system">{T.system}</label>
@@ -368,9 +368,8 @@ const swatches = { glass: { clear: '#d9eeec', graphite: '#4a5157', bronze: '#a57
   .gz-shapes svg{width:28px;height:21px;fill:none;stroke:#117159;stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round}
   .gz-shapes button[aria-pressed="true"]{background:#07583a;border-color:#07583a;color:#fff}
   .gz-shapes button[aria-pressed="true"] svg{stroke:#7bc2a8}
-  .gz-types{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:14px}
-  .gz-types button{grid-column:span 2;border:1px solid #d5ddd9;background:#fff;color:#17201c;border-radius:13px;padding:14px 4px;font-size:13px;font-weight:700;cursor:pointer}
-  .gz-types button:nth-child(n+4){grid-column:span 3}
+  .gz-types{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:14px}
+  .gz-types button{border:1px solid #d5ddd9;background:#fff;color:#17201c;border-radius:13px;padding:14px 4px;font-size:13px;font-weight:700;cursor:pointer}
   .gz-types button[aria-pressed="true"]{background:#07583a;border-color:#07583a;color:#fff}
   .gz-wallname{font-weight:800;margin:0 0 4px}
   .gz-label{display:block;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#59635e;margin:14px 0 8px}
