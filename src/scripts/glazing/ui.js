@@ -18,7 +18,7 @@ function init(root) {
   const state = {
     env: 'terrace', shape: 'straight', height: 2500,
     walls: { front: wall(5000, 5), left: wall(3000, 3), right: wall(3000, 3), back: wall(5000, 5) },
-    glass: 'clear', color: '7016', handle: 'knob', lock: 'none', stopper: 'none', overlap: '13', seal: 'one', jamb: 'felt', installation: false, mood: 'day', dimensions: false
+    glass: 'clear', color: '7016', handle: 'knob', lock: 'none', stopper: 'none', overlap: '13', seal: 'one', jamb: 'felt', installation: false, mood: 'evening', dimensions: false
   };
   const lastSystem = { sliding: 'sliding-next', folding: 'momentum', guillotine: 'giliotina-mono', fixed: 'fixed', none: 'none' };
   const URL_KEYS = { e: 'env', f: 'shape', h: 'height', g: 'glass', c: 'color', k: 'handle', i: 'installation' };
