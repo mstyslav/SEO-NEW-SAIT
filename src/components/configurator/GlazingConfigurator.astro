@@ -495,7 +495,7 @@ const swatches = { glass: { clear: '#d9eeec', graphite: '#4a5157', bronze: '#a57
     .gz-bar{position:fixed;left:0;right:0;bottom:0;z-index:40;border-radius:16px 16px 0 0;padding:10px 14px calc(10px + env(safe-area-inset-bottom));box-shadow:0 -8px 24px rgba(0,0,0,.14)}
     .gz-bar.is-away{display:none}
     /* The round "to top" button would sit on the main button of the price bar. */
-    :global(body:has(.gz-bar:not(.is-away)) .sg-scroll-progress){display:none}
+    body:has(.gz-bar:not(.is-away)) .sg-scroll-progress{display:none}
     .gz-form{grid-template-columns:minmax(0,1fr);padding:18px}
   }
   @media print{
