@@ -19,9 +19,14 @@ export const PHOTOS = {
 const TERRACE = {
   box: {
     file: 'scene-terrace-box.webp',
+    // The furniture and the near post: in front of the far walls, behind the near ones.
+    mid: 'scene-terrace-box-mid.webp',
     size: [941, 1671],
     front: { quad: [[75, 760], [601, 648], [601, 1163], [75, 1068]], depth: [1160, 913] },
-    right: { quad: [[662, 648], [878, 763], [878, 1053], [662, 1160]], depth: [-708, 927] }
+    right: { quad: [[662, 648], [878, 763], [878, 1053], [662, 1160]], depth: [-708, 927] },
+    // Far walls, seen from inside the room: corners as on the screen, depth towards the outside.
+    left: { quad: [[75, 760], [424, 810], [424, 1018], [75, 1068]], depth: [-708, 927], far: true },
+    back: { quad: [[424, 810], [878, 763], [878, 1053], [424, 1018]], depth: [1160, 913], far: true }
   },
   left: {
     file: 'scene-terrace-left-2.webp',
@@ -76,13 +81,6 @@ const ROOM = {
     front: { quad: [[239, 609], [794, 559], [794, 1004], [239, 958]], depth: [1190, 790] },
     left: { quad: [[457, 676], [239, 609], [239, 958], [457, 919]], depth: [3000, 790] },
     right: { quad: [[794, 559], [950, 650], [950, 920], [794, 1004]], depth: [-1772, 790] }
-  },
-  box: {
-    file: 'scene-interior-box.webp',
-    size: [1086, 1448],
-    front: { quad: [[239, 609], [794, 559], [794, 1004], [239, 958]], depth: [1190, 790] },
-    left: { quad: [[457, 676], [239, 609], [239, 958], [457, 919]], depth: [3000, 790] },
-    right: { quad: [[794, 559], [950, 650], [950, 920], [794, 1004]], depth: [-1772, 790] }
   }
 };
 
@@ -131,12 +129,13 @@ function homography(quad) {
  * Projection for a wall W × H metres, in its own coordinates (x from the middle, y from the floor,
  * z towards the viewer outside). The wall fills the quad whatever its proportions are.
  */
-export function photoMatrix({ quad, depth }, [wx, wy, ww, wh], W, H) {
+export function photoMatrix({ quad, depth, far: farSide }, [wx, wy, ww, wh], W, H) {
   const h = homography(quad);
   // Normalise so that w = 1 in the middle of the wall; about 10 m to the camera.
   const middle = h[6] * 0.5 + h[7] * 0.5 + h[8];
   const [a, b, c, d, e, f, g, i, j] = h.map((n) => n / middle);
-  const k = 0.1;
+  // On a far wall the outside lies away from the camera, on a near one towards it.
+  const k = farSide ? -0.1 : 0.1;
   // Columns: x, y, z, constant of the homogeneous picture point (X, Y, w).
   const X = [a / W, b / H, -k * depth[0], c + a * 0.5];
   const Y = [d / W, e / H, -k * depth[1], f + d * 0.5];

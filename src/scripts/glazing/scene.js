@@ -364,21 +364,41 @@ export async function createScene(host, { onSashTap } = {}) {
     renderer.clear();
     photoCamera.position.copy(eye);
     photoCamera.updateMatrixWorld();
-    for (const id of walls) {
+    // Far walls first, then what stands in front of them, then the near walls.
+    const layer = (file) => {
+      const map = file && backdrop(file, window_, true);
+      if (!map) return;
+      overMaterial.map = map;
+      renderer.render(overScene, overCamera);
+    };
+    const order = [...walls].sort((a, b) => Number(!photo[a].far) - Number(!photo[b].far));
+    let between = photo.mid;
+    for (const id of order) {
+      if (between && !photo[id].far) {
+        layer(between);
+        between = null;
+        scene.background = null;
+      }
       const group = construction.children.find((g) => g.userData.wall === id);
       for (const g of construction.children) g.visible = g === group;
       group.updateMatrixWorld();
+      const unplaced = group.matrixWorld.clone().invert();
+      // A far wall is seen from inside: mirrored, so three flips the faces to match.
+      if (photo[id].far) group.scale.x = -1;
+      group.updateMatrixWorld(true);
       const length = state.walls.find((w) => w.id === id).width / 1000;
       // picture ← wall ← world ← camera: the camera sits at `eye` only so that reflections look right.
       photoCamera.projectionMatrix
         .makeTranslation((2 * dx) / width, (-2 * dy) / height, 0)
         .multiply(photoMatrix(photo[id], window_, length, state.height / 1000))
-        .multiply(group.matrixWorld.clone().invert())
+        .multiply(unplaced)
         .multiply(photoCamera.matrixWorld);
       photoCamera.projectionMatrixInverse.copy(photoCamera.projectionMatrix).invert();
       renderer.clearDepth();
       renderer.render(scene, photoCamera);
       scene.background = null;
+      group.scale.x = 1;
+      group.updateMatrixWorld(true);
     }
     if (over) {
       overMaterial.map = over;
