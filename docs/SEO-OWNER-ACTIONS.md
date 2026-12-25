@@ -83,3 +83,4 @@ Open owner actions:
 2. Confirm tariffs for systems shown as "price on request": SLIDING MAX SLIM, TIARA TWIN, GILIOTINA MONO / TWIN.
 3. Decide surcharges (if any) for tinted / satin glass, profile colour and handles - they do not change the price now.
 4. Confirm the glass colours, profile colours and handle types offered are really available for every system.
+5. Give the tariff for fixed glazing (shown as "price on request") and confirm that shaped layouts (L, U, 4 walls) are priced as the sum of wall areas, with no corner or post surcharge (roof, posts and corner profiles are not included).
