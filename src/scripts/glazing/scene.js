@@ -6,7 +6,7 @@
  * sky occlusion) by averaging jittered frames, so rotating stays fast.
  */
 import {
-  ACESFilmicToneMapping, AdditiveBlending, Box3, BoxGeometry, BufferGeometry, CanvasTexture, Color,
+  ACESFilmicToneMapping, AdditiveBlending, Box3, BoxGeometry, BufferGeometry, Camera, CanvasTexture, Color,
   CylinderGeometry, DirectionalLight, EquirectangularReflectionMapping, Group, HemisphereLight, Line,
   LineBasicMaterial, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial,
   PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, PointLight, Raycaster,
@@ -21,6 +21,8 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { GroundedSkybox } from 'three/examples/jsm/objects/GroundedSkybox.js';
+
+import { PHOTOS, photoMatrix, photoWindow } from './photo.js';
 
 const ASSETS = '/assets/configurator/';
 const MODELS = ['potted_plant_01', 'potted_plant_02', 'potted_plant_04', 'coffee_table_round_01', 'fern_02', 'grass_medium_02', 'shrub_01'];
@@ -248,21 +250,20 @@ export async function createScene(host, { onSashTap } = {}) {
     if (!sample) {
       still.width = average.width = width;
       still.height = average.height = height;
-      renderer.render(scene, camera);
+      draw();
       stillContext.globalAlpha = 1;
       stillContext.drawImage(renderer.domElement, 0, 0);
       still.style.transition = 'none';
       still.style.opacity = '1';
     }
     // Camera shifted by part of a pixel, sun within a small disc, sky light anywhere overhead.
-    camera.setViewOffset(width, height, jitter() - 0.5, jitter() - 0.5, width, height);
+    const [dx, dy] = [jitter() - 0.5, jitter() - 0.5];
     const spread = () => (jitter() - 0.5) * 1.1;
     sun.position.set(SUN.x + spread(), SUN.y + spread(), SUN.z + spread());
     const a = jitter() * Math.PI * 2;
     const r = Math.sqrt(jitter()) * 9;
     fill.position.set(Math.cos(a) * r, 7, Math.sin(a) * r);
-    renderer.render(scene, camera);
-    camera.clearViewOffset();
+    draw(dx, dy);
     sun.position.copy(SUN);
     fill.position.copy(SKY_LIGHT);
     sample++;
@@ -282,6 +283,96 @@ export async function createScene(host, { onSashTap } = {}) {
     stillContext.globalAlpha = 1 / (FADE_FRAMES - fade + 1);
     stillContext.drawImage(average, 0, 0);
     if (fade < FADE_FRAMES) frame = requestAnimationFrame(reveal);
+  };
+
+  /* ---------- photographic scene ---------- */
+
+  let view = 'angle';
+  const images = {};
+  const backdrops = {};
+  const photoCamera = new Camera();
+  const eye = new Vector3(0, 1.4, 8);
+
+  const photoOf = () => (view === 'angle' && state && mood !== 'studio' ? PHOTOS[state.env] : null);
+
+  /** The window of the picture as a texture; what falls outside it is a soft blur of its edges. */
+  const backdrop = (file, [x, y, w, h]) => {
+    const image = images[file];
+    if (!image) {
+      images[file] = null;
+      loader.load(ASSETS + file, (map) => { images[file] = map.image; invalidate(); });
+    }
+    if (!image) return null;
+    const key = [file, Math.round(w), Math.round(h)].join(':');
+    if (!backdrops[file] || backdrops[file].key !== key) {
+      backdrops[file]?.texture.dispose();
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(w);
+      canvas.height = Math.round(h);
+      const g = canvas.getContext('2d');
+      const tiny = document.createElement('canvas');
+      tiny.width = 40;
+      tiny.height = 24;
+      tiny.getContext('2d').drawImage(image, 0, 0, 40, 24);
+      g.drawImage(tiny, 0, 0, canvas.width, canvas.height);
+      g.fillStyle = 'rgba(14,11,9,.45)';
+      g.fillRect(0, 0, canvas.width, canvas.height);
+      g.drawImage(image, -x, -y);
+      const texture = new CanvasTexture(canvas);
+      texture.colorSpace = SRGBColorSpace;
+      backdrops[file] = { key, texture };
+    }
+    return backdrops[file].texture;
+  };
+
+  /** Draws the frame: the 3D surroundings, or the walls set into the picture. */
+  const draw = (dx = 0, dy = 0) => {
+    const photo = photoOf();
+    const { width, height } = renderer.domElement;
+    const corner = photo?.corner && construction.children.some((g) => g.userData.wall === 'right');
+    const walls = photo ? construction.children.map((g) => g.userData.wall).filter((id) => photo[id]) : [];
+    const window_ = photo && photoWindow(photo, width / height, walls);
+    const texture = photo && backdrop(corner ? photo.corner : photo.file, window_);
+    const shown = !texture;
+    environment.visible = dimensions.visible = shown;
+    sky.visible = lawnShadow.visible = shown && mood !== 'studio';
+    for (const g of construction.children) g.visible = true;
+    scene.background = mood === 'studio' ? new Color(0xeef0ee) : null;
+    controls.enabled = shown;
+    if (shown) {
+      if (dx || dy) camera.setViewOffset(width, height, dx, dy, width, height);
+      renderer.render(scene, camera);
+      if (dx || dy) camera.clearViewOffset();
+      return;
+    }
+    scene.background = texture;
+    // Evening pictures: less sky in the reflections, so anthracite stays anthracite and glass stays clear.
+    const light = [renderer.toneMappingExposure, scene.environmentIntensity];
+    renderer.toneMappingExposure *= 0.62;
+    scene.environmentIntensity *= 0.45;
+    renderer.autoClear = false;
+    renderer.clear();
+    photoCamera.position.copy(eye);
+    photoCamera.updateMatrixWorld();
+    for (const id of walls) {
+      const group = construction.children.find((g) => g.userData.wall === id);
+      for (const g of construction.children) g.visible = g === group;
+      group.updateMatrixWorld();
+      const length = state.walls.find((w) => w.id === id).width / 1000;
+      // picture ← wall ← world ← camera: the camera sits at `eye` only so that reflections look right.
+      photoCamera.projectionMatrix
+        .makeTranslation((2 * dx) / width, (-2 * dy) / height, 0)
+        .multiply(photoMatrix(photo[id], window_, length, state.height / 1000))
+        .multiply(group.matrixWorld.clone().invert())
+        .multiply(photoCamera.matrixWorld);
+      photoCamera.projectionMatrixInverse.copy(photoCamera.projectionMatrix).invert();
+      renderer.clearDepth();
+      renderer.render(scene, photoCamera);
+      scene.background = null;
+    }
+    for (const g of construction.children) g.visible = true;
+    [renderer.toneMappingExposure, scene.environmentIntensity] = light;
+    renderer.autoClear = true;
   };
 
   const render = () => {
@@ -310,7 +401,7 @@ export async function createScene(host, { onSashTap } = {}) {
       camera.near = near;
       camera.updateProjectionMatrix();
     }
-    renderer.render(scene, camera);
+    draw();
     hideStill();
     if (more) invalidate();
     else settle = setTimeout(() => { if (!frame) frame = requestAnimationFrame(refine); }, 160);
@@ -1200,6 +1291,7 @@ export async function createScene(host, { onSashTap } = {}) {
       const [x, z, turn] = place[wall.id];
       built.group.position.set(x, 0, z);
       built.group.rotation.y = turn;
+      built.group.userData.wall = wall.id;
       construction.add(built.group);
       sashes.push(...built.list);
     }
@@ -1307,6 +1399,7 @@ export async function createScene(host, { onSashTap } = {}) {
 
   const setView = (name, animate = true) => {
     if (!state) return;
+    view = name;
     const { position, target } = viewPosition(name);
     if (!animate) {
       camera.position.copy(position);
@@ -1338,10 +1431,15 @@ export async function createScene(host, { onSashTap } = {}) {
   let down = null;
   renderer.domElement.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
   renderer.domElement.addEventListener('pointerup', (e) => {
+    if (down && photoOf() && Math.abs(e.clientX - down[0]) > 40) return setView('outside', false);
     if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
     const rect = renderer.domElement.getBoundingClientRect();
     pointer.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
-    ray.setFromCamera(pointer, camera);
+    if (photoOf()) {
+      ray.ray.origin.set(pointer.x, pointer.y, -1).applyMatrix4(photoCamera.projectionMatrixInverse).applyMatrix4(photoCamera.matrixWorld);
+      ray.ray.direction.set(pointer.x, pointer.y, 1).applyMatrix4(photoCamera.projectionMatrixInverse).applyMatrix4(photoCamera.matrixWorld).sub(ray.ray.origin).normalize();
+      ray.camera = camera;
+    } else ray.setFromCamera(pointer, camera);
     if (ray.intersectObjects(sashes.map((s) => s.group), true).length) onSashTap?.();
   });
 
@@ -1391,6 +1489,7 @@ export async function createScene(host, { onSashTap } = {}) {
       const position = camera.position.clone();
       const target = controls.target.clone();
       const size = renderer.getSize(new Vector2());
+      const before = view;
       const ratio = renderer.getPixelRatio();
       stopRefining();
       hideStill();
@@ -1400,7 +1499,7 @@ export async function createScene(host, { onSashTap } = {}) {
       camera.updateProjectionMatrix();
       setView(view, false);
       cull();
-      renderer.render(scene, camera);
+      draw();
       const data = renderer.domElement.toDataURL('image/jpeg', 0.9);
       renderer.setPixelRatio(ratio);
       renderer.setSize(size.x, size.y, false);
@@ -1409,6 +1508,7 @@ export async function createScene(host, { onSashTap } = {}) {
       camera.position.copy(position);
       controls.target.copy(target);
       controls.update();
+      view = before;
       invalidate();
       return data;
     },
