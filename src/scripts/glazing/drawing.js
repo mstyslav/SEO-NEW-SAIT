@@ -31,8 +31,14 @@ export function drawingSvg(cfg, emptyText = '', fixators = null) {
     } else if (type === 'guillotine') {
       line(x, H / 3, x + sw, H / 3);
       line(x, (H * 2) / 3, x + sw, (H * 2) / 3);
-      arrow(x + sw / 2, H * 0.86, x + sw / 2, H * 0.54);
-      arrow(x + sw / 2, H * 0.55, x + sw / 2, H * 0.2);
+      // SVG y grows downwards: the arrows show where the moving sashes go.
+      if (cfg.lift === 'up') {
+        arrow(x + sw / 2, H * 0.86, x + sw / 2, H * 0.54);
+        arrow(x + sw / 2, H * 0.55, x + sw / 2, H * 0.2);
+      } else {
+        arrow(x + sw / 2, H * 0.14, x + sw / 2, H * 0.46);
+        arrow(x + sw / 2, H * 0.45, x + sw / 2, H * 0.8);
+      }
     } else {
       const toLeft = opening === 'left' || (opening === 'center' && i < Math.ceil(n / 2));
       const dir = toLeft ? -1 : 1;

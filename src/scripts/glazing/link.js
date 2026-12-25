@@ -10,7 +10,7 @@ const SHAPE = { straight: 's', left: 'l', right: 'r', u: 'u', box: 'b' };
 const SYSTEM = {
   'sliding-slim': 'sl', 'sliding-smart': 'sm', 'sliding-track': 'st', 'sliding-next': 'sn', 'sliding-next-flat': 'sf',
   'sliding-next-all-glass': 'sa', 'sliding-max-slim': 'sx', 'tiara-max': 'tm', 'tiara-max-slim': 'ts', 'tiara-max-flat': 'tf',
-  'tiara-max-zero': 'tz', optima: 'op', momentum: 'mo', atrium: 'at', 'tiara-twin': 'tt', 'giliotina-mono': 'gm', 'giliotina-twin': 'gt', fixed: 'fx', none: 'no'
+  'tiara-max-zero': 'tz', optima: 'op', momentum: 'mo', atrium: 'at', 'tiara-twin': 'tt', 'giliotina-mono': 'gm', 'giliotina-twin': 'gt', fixed: 'fx', none: 'no', 'giliotina-twin-top': 'gu'
 };
 const OPENING = { left: '', center: 'c', right: 'r' };
 /** field: [letter, values]; the first value is the default and is not written. */

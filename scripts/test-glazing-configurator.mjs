@@ -24,7 +24,7 @@ const sliding = price(normalize({ system: 'sliding-next', width: 5000, height: 2
 assert.deepEqual([sliding.productUah, sliding.installationUah, sliding.totalUah], [124040, 33225, 157265]);
 const folding = price(normalize({ system: 'tiara-max', width: 5000, height: 2500 }), { installation: false }, rates);
 assert.deepEqual([folding.productUah, folding.installationUah, folding.totalUah], [110750, 0, 110750]);
-for (const id of ['sliding-max-slim', 'tiara-twin', 'giliotina-mono', 'giliotina-twin']) {
+for (const id of ['sliding-max-slim', 'tiara-twin', 'giliotina-mono', 'giliotina-twin', 'giliotina-twin-top']) {
   assert.equal(price(normalize({ system: id }), { installation: true }, rates).totalUah, undefined, `${id}: must be price on request`);
 }
 
@@ -133,5 +133,10 @@ for (let width = 1000; width <= 10000; width += 50) {
   const c = normalize({ system: 'sliding-next', width, height: 2500 });
   assert.ok(c.width / c.sashes >= 600 && c.width / c.sashes <= 1200, `${width}: ${c.sashes}`);
 }
+
+// Guillotines open both ways (catalog): MONO and TWIN down, TWIN TOP up; the new system survives the link.
+assert.deepEqual(SYSTEMS.filter((s) => s.type === 'guillotine').map((s) => [s.id, s.lift]), [['giliotina-mono', 'down'], ['giliotina-twin', 'down'], ['giliotina-twin-top', 'up']]);
+const top = { shape: 'straight', env: 'terrace', installation: false, height: 3000, glass: 'clear', color: '7016', handle: 'knob', lock: 'none', stopper: 'none', overlap: '13', seal: 'one', jamb: 'felt', walls: { front: { system: 'giliotina-twin-top', width: 3000, sashes: 1, opening: 'center' } } };
+assert.equal(decodeShort(encodeShort(top)).walls.front.system, 'giliotina-twin-top');
 
 console.log('OK: glazing configurator (catalog limits, prices, layouts).');

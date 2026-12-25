@@ -830,7 +830,8 @@ export async function createScene(host, { onSashTap } = {}) {
           const base = 0.02 + ph * (level + 0.5);
           g.position.set(cx, base, (1 - level) * 0.038);
           group.add(g);
-          list.push({ group: g, type: wall.type, base, lift: (2 - level) * ph });
+          // Down: the upper sashes come to the bottom one. Up: the lower sashes go to the top one.
+          list.push({ group: g, type: wall.type, base, lift: wall.lift === 'up' ? (2 - level) * ph : -level * ph });
         }
       }
       return { group, list };

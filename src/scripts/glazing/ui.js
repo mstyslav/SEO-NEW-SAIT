@@ -62,7 +62,8 @@ function init(root) {
 
   const wallLine = (w) => {
     const parts = [systemName(w)];
-    if (w.type === 'sliding' || w.type === 'folding' || w.type === 'guillotine') parts[0] += ` (${T.spec[w.type]})`;
+    if (w.type === 'sliding' || w.type === 'folding') parts[0] += ` (${T.spec[w.type]})`;
+    if (w.type === 'guillotine') parts[0] += ` (${T.spec[w.type]}, ${T.lifts[getSystem(w.system).lift]})`;
     parts.push(`${w.width} × ${result.height} мм`);
     if (w.type === 'sliding' || w.type === 'folding') parts.push(`${T.sashes}: ${w.sashes}`, T.openings[w.opening]);
     if (w.type === 'guillotine') parts.push(`${T.modules}: ${w.sashes}`);
@@ -125,7 +126,8 @@ function init(root) {
     $('[data-facts]').textContent = [
       `${T.height.split(',')[0]} ≤ ${system.maxHeight} ${T.sill}`,
       system.glassMm ? `${T.glassMm}: ${system.glassMm} ${T.sill}` : '',
-      w.tracks ? `${T.tracks}: ${w.tracks}` : ''
+      w.tracks ? `${T.tracks}: ${w.tracks}` : '',
+      system.lift ? T.lifts[system.lift] : ''
     ].filter(Boolean).join(' · ');
     $$('[data-set]').forEach((b) => {
       const value = b.dataset.set === 'type' ? w.type : b.dataset.set === 'opening' ? w.opening : state[b.dataset.set];

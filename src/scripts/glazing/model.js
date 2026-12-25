@@ -33,8 +33,11 @@ export const SYSTEMS = [
   // wait for the owner's confirmation; no tariff, so the price is on request.
   { ...sys('momentum', 'MOMENTUM', 'folding', 900, 3000, '10', false), layout: { min: 2, side: 5, center: 10, minWidth: 1000 } },
   { ...sys('atrium', 'ATRIUM', 'folding', 1000, 3000, '10', false), layout: { min: 2, side: 8, center: 0, minWidth: 1700 } },
-  sys('giliotina-mono', 'GILIOTINA MONO', 'guillotine', 3000, 3000, '8', false),
-  sys('giliotina-twin', 'GILIOTINA TWIN', 'guillotine', 4000, 3500, '22', false),
+  // `lift`: where the moving sashes collect (site catalog): MONO and TWIN lower them into a glass
+  // balustrade, TWIN TOP raises them and frees the passage.
+  { ...sys('giliotina-mono', 'GILIOTINA MONO', 'guillotine', 3000, 3000, '8', false), lift: 'down' },
+  { ...sys('giliotina-twin', 'GILIOTINA TWIN', 'guillotine', 4000, 3500, '22', false), lift: 'down' },
+  { ...sys('giliotina-twin-top', 'GILIOTINA TWIN TOP', 'guillotine', 3500, 3500, '22', false), lift: 'up' },
   // Not catalog systems: a fixed glazed wall (no tariff yet) and a wall left open.
   sys('fixed', '', 'fixed', 1000, 3000, '10', false),
   sys('none', '', 'none', 10000, 3500, '')
@@ -146,7 +149,7 @@ export function normalize(input) {
     ? (Math.ceil(sashes / (opening === 'center' ? 2 : 1)) <= 3 ? 3 : 5)
     : 0;
 
-  return {
+  return { lift: system.lift,
     type: system.type,
     system: system.id,
     width,
