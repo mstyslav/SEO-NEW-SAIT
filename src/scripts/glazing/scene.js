@@ -656,7 +656,9 @@ export async function createScene(host, { onSashTap } = {}) {
       const fromRight = wall.opening === 'right' || (wall.opening === 'center' && i >= perSide);
       const order = fromRight ? n - 1 - i : i;
       const x = -W / 2 + sw * (i + 0.5);
-      const g = panel(wall.type === 'sliding' ? sw + 0.013 : sw, sashHeight);
+      // ATRIUM and MOMENTUM hang from deeper profiles than the other systems.
+      const rail = wall.system === 'atrium' || wall.system === 'momentum' ? 0.103 : undefined;
+      const g = panel(wall.type === 'sliding' ? sw + 0.013 : sw, sashHeight, rail);
       // Sliding: an aluminium profile with a felt seal on every edge that meets another sash,
       // in the chosen profile colour; the edges next to the jambs stay bare.
       if (wall.type === 'sliding') {

@@ -79,6 +79,7 @@ Open owner actions:
 3. After deploy: submit /sitemap/ and /ru/sitemap/ in Google Search Console (we do not touch GSC ourselves).
 
 ## Frameless glazing configurator (R-085)
+0. ATRIUM and MOMENTUM in the configurator: confirm size and sash limits and give tariffs (now price on request). Confirm the offer terms (14 days, 2 years warranty).
 1. Deployed 2026-12-25 with owner approval. Review it on a real phone and send remarks.
 2. Confirm tariffs for systems shown as "price on request": SLIDING MAX SLIM, TIARA TWIN, GILIOTINA MONO / TWIN.
 3. Decide surcharges (if any) for tinted / satin glass, profile colour and handles - they do not change the price now.

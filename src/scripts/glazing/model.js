@@ -26,6 +26,11 @@ export const SYSTEMS = [
   sys('tiara-max-zero', 'TIARA MAX ZERO', 'folding', 650, 2700, '10'),
   sys('optima', 'OPTIMA', 'folding', 650, 2000, '8'),
   sys('tiara-twin', 'TIARA TWIN', 'folding', 650, 2500, '28', false),
+  // Top-hung folding systems without a floor guide (owner request 2026-12-25). Not in the site
+  // catalog yet: size and sash limits follow the public calculator used as the benchmark and
+  // wait for the owner's confirmation; no tariff, so the price is on request.
+  { ...sys('momentum', 'MOMENTUM', 'folding', 900, 3000, '10', false), layout: { min: 2, side: 5, center: 10, minWidth: 1000 } },
+  { ...sys('atrium', 'ATRIUM', 'folding', 1000, 3000, '10', false), layout: { min: 2, side: 8, center: 0, minWidth: 1700 } },
   sys('giliotina-mono', 'GILIOTINA MONO', 'guillotine', 3000, 3000, '8', false),
   sys('giliotina-twin', 'GILIOTINA TWIN', 'guillotine', 4000, 3500, '22', false),
   // Not catalog systems: a fixed glazed wall (no tariff yet) and a wall left open.
@@ -68,7 +73,10 @@ export function normalize(input) {
   const rawH = toInt(input.height, 2500);
   const leaf = system.type === 'sliding' ? Math.min(system.maxSash, SLIDING_MAX_LEAF) : system.maxSash;
   const widest = system.type === 'sliding' ? Math.min(LIMITS.maxWidth, leaf * SLIDING_SASHES.center.at(-1)) : LIMITS.maxWidth;
-  const width = clamp(rawW, LIMITS.minWidth, widest);
+  const rules = system.layout;
+  const width = rules
+    ? clamp(rawW, rules.minWidth, Math.min(LIMITS.maxWidth, leaf * Math.max(rules.side, rules.center)))
+    : clamp(rawW, LIMITS.minWidth, widest);
   const height = clamp(rawH, LIMITS.minHeight, system.maxHeight);
   if (width !== rawW) notes.push('width');
   if (height !== rawH) notes.push('height');
@@ -103,6 +111,19 @@ export function normalize(input) {
     const wanted = toInt(input.sashes, options[0]);
     sashes = options.find((n) => n >= wanted) ?? options.at(-1);
     [minSashes, maxSashes] = [options[0], options.at(-1)];
+  } else if (rules) {
+    // Sash count limits depend on the parking side; a system without centre opening has center: 0.
+    const needed = Math.ceil(width / system.maxSash);
+    openings = OPENINGS.filter((o) => needed <= (o === 'center' ? rules.center : rules.side));
+    if (!openings.includes(opening)) {
+      notes.push(opening !== 'center' ? 'center' : rules.center ? 'side' : 'oneSide');
+      opening = openings[0];
+    }
+    const cap = opening === 'center' ? rules.center : rules.side;
+    minSashes = Math.max(rules.min, needed);
+    maxSashes = Math.max(minSashes, Math.min(cap, Math.floor(width / MIN_SASH)));
+    const wanted = toInt(input.sashes, Math.round(width / 850));
+    sashes = clamp(wanted, minSashes, maxSashes);
   } else {
     minSashes = Math.max(2, Math.ceil(width / system.maxSash));
     maxSashes = Math.max(minSashes, Math.min(MAX_SASHES, Math.floor(width / MIN_SASH)));

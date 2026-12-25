@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import { SYSTEMS, normalize, price, getSystem, project } from '../src/scripts/glazing/model.js';
 
 const catalog = fs.readFileSync('src/data/frameless-catalog.ts', 'utf8');
-for (const s of SYSTEMS.filter((s) => !['fixed', 'none'].includes(s.id))) {
+// momentum / atrium are not in the site catalog yet (limits wait for the owner's confirmation).
+for (const s of SYSTEMS.filter((s) => !['fixed', 'none', 'momentum', 'atrium'].includes(s.id))) {
   const start = catalog.indexOf(`"id": "${s.id}"`);
   assert.ok(start >= 0, `${s.id}: not in the catalog`);
   const specs = catalog.slice(start, catalog.indexOf('\n      }', catalog.indexOf('"specs"', start)));
@@ -75,4 +76,12 @@ for (const s of SYSTEMS.filter((s) => s.type === 'sliding')) {
 const next = (width, opening, sashes) => { const c = normalize({ system: 'sliding-next', width, opening, sashes }); return [c.opening, c.sashes]; };
 assert.deepEqual([next(5000, 'left'), next(5500, 'left'), next(5000, 'center'), next(5600, 'left'), next(3000, 'right'), next(2000, 'center'), next(8000, 'left')],
   [['left', 5], ['left', 5], ['center', 6], ['center', 6], ['right', 3], ['left', 3], ['center', 10]]);
+// ATRIUM and MOMENTUM: price on request, their own parking limits.
+const fold = (system, width, opening, sashes) => { const c = normalize({ system, width, opening, sashes }); return [c.width, c.opening, c.sashes, c.openings.join()]; };
+assert.deepEqual(fold('atrium', 5000, 'center'), [5000, 'left', 6, 'left,right']);
+assert.deepEqual(fold('atrium', 10000, 'right'), [8000, 'right', 8, 'left,right']);
+assert.deepEqual(fold('atrium', 1000, 'left'), [1700, 'left', 2, 'left,right']);
+assert.deepEqual(fold('momentum', 5000, 'left'), [5000, 'center', 6, 'center']);
+assert.deepEqual(fold('momentum', 3000, 'left', 9), [3000, 'left', 5, 'left,center,right']);
+for (const id of ['atrium', 'momentum']) assert.equal(price(normalize({ system: id }), { installation: true }, rates).totalUah, undefined, `${id}: on request`);
 console.log('OK: glazing configurator (catalog limits, prices, layouts).');

@@ -46,6 +46,7 @@ function init(root) {
   if (query.get('s')) state.walls.front.system = query.get('s');
 
   let edit = 'front';
+  const systemOptions = [...$('[data-system]').options];
   let result;
   let scene = null;
   let open = 0;
@@ -96,8 +97,13 @@ function init(root) {
     const system = getSystem(w.system);
     const moving = w.type === 'sliding' || w.type === 'folding';
 
-    $('[data-system]').value = w.system;
-    $$('[data-system] option').forEach((o) => { o.hidden = o.disabled = o.dataset.type !== w.type; });
+    // Only the chosen category is in the list. Rebuilt, not hidden: iOS shows hidden options.
+    const select = $('[data-system]');
+    if (select.dataset.shown !== w.type) {
+      select.replaceChildren(...systemOptions.filter((o) => o.dataset.type === w.type));
+      select.dataset.shown = w.type;
+    }
+    select.value = w.system;
     $('[data-system-block]').hidden = w.type === 'fixed' || w.type === 'none';
     $('[data-facts]').textContent = [
       `${T.height.split(',')[0]} ≤ ${system.maxHeight} ${T.sill}`,
