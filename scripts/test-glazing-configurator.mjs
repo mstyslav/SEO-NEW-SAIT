@@ -1,4 +1,5 @@
 // Frameless glazing configurator: limits match the catalog, price matches the site's formula.
+import { glassSheet } from '../src/scripts/glazing/glass.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { SYSTEMS, normalize, price, getSystem, project, standardColor } from '../src/scripts/glazing/model.js';
@@ -152,3 +153,25 @@ for (const s of SYSTEMS.filter((s) => s.type === 'guillotine')) assert.equal(dec
 assert.equal(decodeShort(encodeShort(top)).walls.front.system, 'giliotina-twin-top');
 
 console.log('OK: glazing configurator (catalog limits, prices, layouts).');
+
+// Glass cutting sheet: the catalogue formulas, checked by hand.
+{
+  const pane = (system, options = {}, extra = {}) => glassSheet({ type: 'sliding', system, width: 4000, sashes: 4, opening: 'left', ...extra }, 2500, { handle: 'knob', lock: 'none', overlap: '13', jamb: 'felt', ...options });
+  // SLIM: H - 125; (4000 - 31*2 + 3*13) / 4 = 994.25
+  assert.deepEqual([pane('sliding-slim').panes[0].w, pane('sliding-slim').panes[0].h], [994, 2375]);
+  // without the side seal 24 is taken instead of 31
+  assert.equal(pane('sliding-slim', { jamb: 'none' }).panes[0].w, 997);
+  // centre opening: (4000 - 62 + 2*13 - 5) / 4 = 989.75
+  assert.equal(pane('sliding-slim', {}, { opening: 'center' }).panes[0].w, 989);
+  assert.deepEqual(pane('sliding-smart').panes[0].holes, [{ d: 32, x: 100, y: 1020 }]);
+  assert.deepEqual(pane('sliding-track', { handle: 'bar' }).panes[0].holes.map((h) => h.y), [859, 1159]);
+  assert.deepEqual(pane('sliding-next', { lock: 'smart' }).panes[0].holes.map((h) => [h.d, h.x, h.y]), [[12, 31, 1008], [12, 31, 1048]]);
+  assert.equal(pane('sliding-next').panes[0].w, null);
+  assert.equal(pane('sliding-next-flat').panes[0].holes[0].y, 1041);
+  // MAX SLIM: (4000 - 176) / 4 = 956, H - 200
+  assert.deepEqual([pane('sliding-max-slim').panes[0].w, pane('sliding-max-slim').panes[0].h], [956, 2300]);
+  assert.equal(pane('sliding-slim').panes.reduce((n, p) => n + p.qty, 0), 4);
+  // ATRIUM: (3000 - 60 - (2*4 + 5)) / 4 = 731.75; MOMENTUM takes 31
+  const fold = (system) => glassSheet({ type: 'folding', system, width: 3000, sashes: 4 }, 2500, { handle: 'bar' }).panes[0];
+  assert.deepEqual([fold('atrium').w, fold('atrium').h, fold('momentum').w], [731, 2294, 731]);
+}

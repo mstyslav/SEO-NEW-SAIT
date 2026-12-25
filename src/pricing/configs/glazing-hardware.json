@@ -1,7 +1,7 @@
 {
   "_comment": "Hardware options of sliding frameless glazing. usd = price of one piece in USD; null = no price yet (shown as 'price to be confirmed', never added); 0 = included. per: wall | leading (sash with a handle: 1, or 2 when opening from the centre) | sash | wall (fixators are a set of one short and one long per opening) | joint (between two sashes). The first value of each option is the basic set covered by the m2 tariff.",
   "handle": { "per": "leading", "usd": { "knob": 0, "knobSolid": null, "knob45": null, "disc": null, "bar": null, "bar600": null, "none": 0 } },
-  "lock": { "per": "leading", "usd": { "none": 0, "latch": null, "key": null } },
+  "lock": { "per": "leading", "usd": { "none": 0, "latch": null, "key": null, "glass": null, "smart": null, "espag": null, "apecs": null, "kale": null } },
   "stopper": { "per": "wall", "usd": { "none": 0, "set": 50 } },
   "overlap": { "per": "joint", "usd": { "13": 0, "25": null } },
   "seal": { "per": "joint", "usd": { "one": 0, "two": 30 } },

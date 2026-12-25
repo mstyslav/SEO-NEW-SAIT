@@ -18,7 +18,7 @@ const EXTRAS = {
   glass: ['g', ['clear', 'graphite', 'bronze', 'satin']],
   color: ['c', ['7016', '9005', '9016', 'anodized']],
   handle: ['k', ['knob', 'bar', 'none', 'knob45', 'knobSolid', 'disc', 'bar600']],
-  lock: ['x', ['none', 'latch', 'key']],
+  lock: ['x', ['none', 'latch', 'key', 'glass', 'smart', 'espag', 'apecs', 'kale']],
   // 'long' is only read from links sent before the fixators became one set (short + long).
   stopper: ['y', ['none', 'set', 'long']],
   overlap: ['o', ['13', '25']],

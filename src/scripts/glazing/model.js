@@ -184,6 +184,26 @@ export function price(config, { installation }, rates) {
 }
 
 /**
+ * Locks of the sliding systems, as their technical catalogues offer them. A lock id is one of the
+ * eight values a short link can hold; what it is depends on the family:
+ *   slim (SLIM, SMART, TRACK): latch = surface bolt 5009/2, key = two-sided lock 1030/2,
+ *     glass = glass lock 5023N (centre opening only);
+ *   next: smart = smart lock B05484 / B05485, key = end sash lock B05489, espag = espagnolette
+ *     B05490, latch = active latch B05493, glass = 5023N (centre only);
+ *   max (MAX SLIM): latch = handle lock B8501449 / B8501451, apecs = 5100A, kale = 5100K.
+ */
+export const lockFamily = (system = '') => (system === 'sliding-max-slim' ? 'max' : system.startsWith('sliding-next') ? 'next' : 'slim');
+export function locksFor(system, opening) {
+  const center = opening === 'center';
+  const family = lockFamily(system);
+  if (family === 'max') return ['none', 'latch', 'apecs', 'kale'];
+  if (family === 'next') return center ? ['none', 'smart', 'glass'] : ['none', 'smart', 'key', 'espag', 'latch'];
+  return center ? ['none', 'latch', 'key', 'glass'] : ['none', 'latch', 'key'];
+}
+/** The lock of a sliding wall: links sent before may name one the system does not have. */
+export const lockOf = (wall, lock) => (locksFor(wall.system, wall.opening).includes(lock) ? lock : 'none');
+
+/**
  * Hardware chosen for the sliding walls. `table` is src/pricing/configs/glazing-hardware.json:
  * options with a price are added, options without one are only listed as `pending`.
  */
@@ -192,14 +212,25 @@ export function hardware(walls, state, table, usdRateUah) {
   const pending = [];
   const sliding = walls.filter((w) => w.type === 'sliding');
   for (const [option, { per, usd }] of Object.entries(table ?? {}).filter(([key]) => !key.startsWith('_'))) {
-    const value = state[option] ?? Object.keys(usd)[0];
-    if (!sliding.length || !(value in usd) || usd[value] === 0) continue;
-    const count = sliding.reduce((n, w) => {
+    const chosen = state[option] ?? Object.keys(usd)[0];
+    if (!sliding.length || !(chosen in usd) || usd[chosen] === 0) continue;
+    // Locks differ between systems and MAX SLIM takes no handle on the glass.
+    const groups = new Map();
+    for (const w of sliding) {
+      const family = option === 'lock' ? lockFamily(w.system) : undefined;
+      if (option === 'lock' && lockOf(w, chosen) === 'none') continue;
+      // MAX SLIM sashes are framed: no handle on the glass, no overlap or seals to choose.
+      if (['handle', 'overlap', 'seal', 'jamb'].includes(option) && w.system === 'sliding-max-slim') continue;
       const leading = w.opening === 'center' ? 2 : 1;
-      return n + { wall: 1, side: 2, leading, sash: w.sashes, joint: w.sashes - 1 }[per];
-    }, 0);
-    if (usd[value] === null) pending.push({ option, value, count });
-    else items.push({ option, value, count, uah: Math.round(count * usd[value] * usdRateUah) });
+      // A smart or glass lock and a MAX SLIM lock are one set per opening.
+      const kit = option === 'lock' && (family !== 'slim' || chosen === 'glass') ? 1 : { wall: 1, side: 2, leading, sash: w.sashes, joint: w.sashes - 1 }[per];
+      groups.set(family, (groups.get(family) ?? 0) + kit);
+    }
+    for (const [family, count] of groups) {
+      const item = { option, value: chosen, count, ...(family ? { family } : {}) };
+      if (usd[chosen] === null) pending.push(item);
+      else items.push({ ...item, uah: Math.round(count * usd[chosen] * usdRateUah) });
+    }
   }
   return { items, pending, uah: items.reduce((sum, item) => sum + item.uah, 0) };
 }

@@ -1,5 +1,6 @@
 /** Wires the controls of GlazingConfigurator.astro to the model, the drawing and the 3D scene. */
-import { project, getSystem, SHAPES, ENVIRONMENTS, standardColor, isStandardColor } from './model.js';
+import { lockFamily, lockOf, locksFor, project, getSystem, SHAPES, ENVIRONMENTS, standardColor, isStandardColor } from './model.js';
+import { glassSheet } from './glass.js';
 import { drawingSvg } from './drawing.js';
 import { encodeShort, decode, decodeShort } from './link.js';
 
@@ -79,9 +80,9 @@ function init(root) {
     ...result.walls.map((w) => `${T.wallNames[w.id]}: ${wallLine(w)}`),
     `${T.glass}: ${T.glasses[state.glass]}`,
     `${T.color}: ${colorName(state.color)}`,
-    `${T.handle}: ${T.handles[state.handle]}`,
+    `${T.handle}: ${handleText()}`,
     ...(result.walls.some((w) => w.type === 'sliding')
-      ? ['lock', 'stopper', 'overlap', 'seal', 'jamb'].map((key) => `${T.hw[key]}: ${T.hwValues[key][state[key]]}`)
+      ? ['lock', 'stopper', 'overlap', 'seal', 'jamb'].filter(offered).map((key) => `${T.hw[key]}: ${optionText(key)}`)
       : []),
     `${T.installation}: ${state.installation ? T.included : T.notIncluded}`
   ];
@@ -90,9 +91,24 @@ function init(root) {
     .map((w) => `<figure>${result.walls.length > 1 ? `<figcaption>${T.wallNames[w.id]}</figcaption>` : ''}${drawingSvg({ ...w, height: result.height }, T.types.none, state.stopper === 'none' ? null : T.fixTags)}</figure>`)
     .join('');
 
+  /** The sliding wall whose lock is chosen: the one being edited, or the first one. */
+  const lockWall = () => result.walls.find((w) => w.id === edit && w.type === 'sliding') ?? result.walls.find((w) => w.type === 'sliding');
+  const lockName = (family, value) => T.locks[family][value][0];
+  /** Between the sashes: the catalogue profiles of the family (SLIM, SMART, TRACK or NEXT). */
+  const sealNames = () => T.seals[lockFamily(lockWall().system) === 'next' ? 'next' : 'slim'];
+  const framedOnly = () => result.walls.every((w) => w.type !== 'sliding' || w.system === 'sliding-max-slim');
+  const offered = (key) => !(framedOnly() && ['overlap', 'seal', 'jamb'].includes(key));
+  const optionText = (key) => {
+    if (key === 'lock') return lockName(lockFamily(lockWall().system), lockOf(lockWall(), state.lock));
+    return key === 'seal' ? sealNames()[state.seal] : T.hwValues[key][state[key]];
+  };
+  /** MAX SLIM takes no handle on the glass: its handle is in the sash profile. */
+  const flushOnly = () => result.walls.some((w) => w.type === 'sliding') && result.walls.every((w) => w.type !== 'folding' && (w.type !== 'sliding' || w.system === 'sliding-max-slim'));
+  const handleText = () => (flushOnly() ? T.flushHandle : T.handles[state.handle]);
+
   const hardwareName = (item) => (item.area
     ? `${item.value === '7016' ? T.finish.anodized : T.finish[item.option]}: ${(item.option === 'glass' ? T.glasses : T.colors)[item.value]} · ${item.area.toFixed(2)} m²`
-    : `${T.hw[item.option]}: ${T.hwValues[item.option]?.[item.value] ?? T.handles[item.value]} × ${item.count}`);
+    : `${T.hw[item.option]}: ${item.option === 'lock' ? lockName(item.family, item.value) : item.option === 'seal' ? sealNames()[item.value] : T.hwValues[item.option]?.[item.value] ?? T.handles[item.value]} × ${item.count}`);
   const hardwareRows = () => [
     ...result.hardware.items.map((item) => [hardwareName(item), money(item.uah)]),
     ...result.hardware.pending.map((item) => [hardwareName(item), T.hwAsk])
@@ -191,6 +207,22 @@ function init(root) {
     const note = [state.installation ? T.withExtra : T.excluded, result.hardware.pending.length ? T.hwPending : ''].filter(Boolean).join('; ');
     $('[data-hardware]').hidden = !result.walls.some((x) => x.type === 'sliding');
     $('[data-nodes-open]').hidden = $('[data-hardware]').hidden;
+    if (lockWall()) {
+      // Only the locks this system and this way of opening have, under their catalogue names.
+      const allowed = locksFor(lockWall().system, lockWall().opening);
+      const family = lockFamily(lockWall().system);
+      $$('[data-set="lock"]').forEach((b) => {
+        const value = b.dataset.value;
+        b.hidden = !allowed.includes(value);
+        if (!b.hidden) b.textContent = lockName(family, value);
+        b.setAttribute('aria-pressed', String(value === lockOf(lockWall(), state.lock)));
+      });
+    }
+    $('[data-set="handle"]').parentElement.hidden = flushOnly();
+    if (lockWall()) {
+      for (const key of ['overlap', 'seal', 'jamb']) $(`[data-hw="${key}"]`).hidden = !offered(key);
+      $$('[data-set="seal"]').forEach((b) => { b.textContent = sealNames()[b.dataset.value]; });
+    }
     const total = result.priced ? money(sum) : T.request;
     $('[data-wall-rows]').innerHTML = result.walls
       .map((x) => `<div><dt>${T.wallNames[x.id]} · ${systemName(x)}</dt><dd>${x.price.priced ? money(x.price.productUah) : T.request}</dd></div>`)
@@ -336,13 +368,16 @@ function init(root) {
   let node = 'corner';
   let apart = false;
   const nodeOptions = () => {
-    const sliding = result.walls.find((w) => w.id === edit && w.type === 'sliding') ?? result.walls.find((w) => w.type === 'sliding');
-    const { color, handle, lock, stopper, overlap, seal, jamb } = state;
-    return { color, handle, lock, stopper, overlap, seal, jamb, rails: sliding?.tracks ?? 3 };
+    const sliding = lockWall();
+    const { color, handle, stopper, overlap, seal, jamb } = state;
+    return { system: sliding?.system, color, handle, lock: sliding ? lockOf(sliding, state.lock) : 'none', stopper, overlap, seal, jamb, rails: sliding?.tracks ?? 3 };
   };
   // Only the joints of what is chosen: no fixator node without one, no handle node without a handle or lock.
-  const nodeList = () => ['corner', 'track', 'joint', 'handle', 'stopper', 'stopperLong']
-    .filter((n) => (!n.startsWith('stopper') || state.stopper !== 'none') && (n !== 'handle' || state.handle !== 'none' || state.lock !== 'none'));
+  const nodeList = () => ['corner', 'track', 'joint', 'handle', 'lock', 'stopper', 'stopperLong']
+    .filter((n) => (!n.startsWith('stopper') || state.stopper !== 'none')
+      && (n !== 'handle' || (state.handle !== 'none' && !flushOnly()))
+      && (n !== 'lock' || nodeOptions().lock !== 'none')
+      && (n !== 'joint' || offered('seal')));
   const nodeViewer = async () => {
     if (nodes) return nodes;
     const [{ createNodes }, { PROFILE_COLORS }] = await Promise.all([import('./nodes.js'), import('./scene.js')]);
@@ -386,12 +421,15 @@ function init(root) {
   const infoBox = $('[data-infobox]');
   const closeInfo = () => { infoBox.hidden = true; document.body.classList.remove('gz-offer-open'); };
   const openInfo = async (key) => {
-    const names = key === 'handle' ? T.handles : T.hwValues[key];
+    const family = key === 'lock' ? lockFamily(lockWall().system) : null;
+    const names = key === 'handle' ? T.handles : key === 'lock'
+      ? Object.fromEntries(locksFor(lockWall().system, lockWall().opening).map((v) => [v, lockName(family, v)]))
+      : T.hwValues[key];
     infoBox.hidden = false;
     document.body.classList.add('gz-offer-open');
     $('[data-info-title]').textContent = T.hw[key];
     const list = $('[data-info-list]');
-    list.innerHTML = Object.keys(names).map((value) => `<article aria-current="${state[key] === value}"><div class="gz-info__pic" data-pic="${value}"></div><div><h3>${names[value]}</h3><p>${T.hwInfo[key][value]}</p>${key === 'stopper' ? '' : `<p class="gz-info__price">${hwPrice(key, value)}</p>`}<button type="button" class="button button--mint" data-pick="${value}">${state[key] === value ? T.chosen : T.choose}</button></div></article>`).join('');
+    list.innerHTML = Object.keys(names).map((value) => `<article aria-current="${state[key] === value}"><div class="gz-info__pic" data-pic="${value}"></div><div><h3>${names[value]}</h3><p>${family ? T.locks[family][value][1] : T.hwInfo[key][value]}</p>${key === 'stopper' ? '' : `<p class="gz-info__price">${hwPrice(key, value)}</p>`}<button type="button" class="button button--mint" data-pick="${value}">${state[key] === value ? T.chosen : T.choose}</button></div></article>`).join('');
     list.dataset.key = key;
     try {
       const viewer = await nodeViewer();
@@ -399,13 +437,13 @@ function init(root) {
         const slot = list.querySelector(`[data-pic="${value}"]`);
         if (!slot || list.dataset.key !== key) return;
         if (value === 'none') { slot.remove(); continue; }
-        const picked = key === 'lock' ? { handle: 'knob' } : { lock: 'none' };
+        const picked = key === 'lock' ? {} : { lock: 'none' };
         const options = { ...nodeOptions(), ...picked, [key]: value };
         const picture = (node, spread, closer) => `<img alt="${names[value]}" src="${viewer.snapshot(node, options, spread, { labels: false, closer }).image}">`;
         // The fixator: the part itself, then half apart on the profile, so the mounting is visible.
         slot.innerHTML = key === 'stopper'
           ? `<figure>${picture('fixator', 0, 0.8)}<figcaption>${T.fixSet}</figcaption></figure>${['stopper', 'stopperLong'].map((n) => `<figure>${picture(n, 0.55, 0.95)}<figcaption>${T.nodes[n]}: ${T.mounted}</figcaption></figure>`).join('')}`
-          : picture('handle', 0, value.startsWith('bar') ? 0.85 : 0.6);
+          : key === 'lock' ? picture('lock', 0, 0.85) : picture('handle', 0, value.startsWith('bar') ? 0.85 : 0.6);
       }
     } catch (error) {
       console.warn('Hardware pictures unavailable', error);
@@ -452,8 +490,8 @@ function init(root) {
     const glassMm = [...new Set(walls.map((w) => Number(getSystem(w.system).glassMm)))];
     const filling = `${glassMm.map((mm) => (mm > 12 ? `${O.unit} ${mm} ${T.sill}` : `${O.toughened} ${mm} ${T.sill}`)).join(', ')}, ${T.glasses[state.glass].toLowerCase()}`;
     const extras = [
-      `${T.handle}: ${T.handles[state.handle]}`,
-      ...(sliding ? ['lock', 'stopper', 'overlap', 'seal', 'jamb'].map((key) => `${T.hw[key]}: ${T.hwValues[key][state[key]]}`) : [])
+      `${T.handle}: ${handleText()}`,
+      ...(sliding ? ['lock', 'stopper', 'overlap', 'seal', 'jamb'].filter(offered).map((key) => `${T.hw[key]}: ${optionText(key)}`) : [])
     ].join('; ');
     const installUah = result.installationUah;
     // Rows and their order follow the company's blank; sizes go into the first row, because the
@@ -499,9 +537,10 @@ function init(root) {
       const viewer = await nodeViewer();
       const card = (title, value, name, closer) => `<figure><img alt="${title}" src="${viewer.snapshot(name, nodeOptions(), 0, { labels: false, closer }).image}"><figcaption><b>${title}:</b> ${value}</figcaption></figure>`;
       products = [
-        state.handle === 'none' ? '' : card(T.handle, T.handles[state.handle], 'handle', state.handle.startsWith('bar') ? 0.85 : 0.6),
+        state.handle === 'none' || flushOnly() ? '' : card(T.handle, T.handles[state.handle], 'handle', state.handle.startsWith('bar') ? 0.85 : 0.6),
+        nodeOptions().lock === 'none' ? '' : card(T.hw.lock, optionText('lock'), 'lock', 0.85),
         state.stopper === 'none' ? '' : card(T.hw.stopper, T.fixSet, 'fixator', 0.8),
-        card(T.hw.seal, T.hwValues.seal[state.seal], 'joint', 1.05)
+        offered('seal') ? card(T.hw.seal, sealNames()[state.seal], 'joint', 1.05) : ''
       ].join('');
     }
     const render = scene ? `<img class="gz-offer-render" alt="${T.persp}" src="${scene.snapshot('angle')}">` : '';
@@ -545,6 +584,10 @@ function init(root) {
         ${paid(O.paid)}${paid(O.received)}
         <div class="gz-offer-small gz-offer-foot">${O.footnotes.map((t) => `<p>${t}</p>`).join('')}<p>${T.printLink}: <a href="${shareUrl()}">${shareUrl()}</a></p></div>
       `, 'is-blank is-last')}`;
+    await showSheet(sheet);
+  };
+  /** Shows a printable A4 sheet (the offer or the glass list) over the page. */
+  const showSheet = async (sheet) => {
     sheet.style.setProperty('--z', String(Math.min(1, (window.innerWidth - 12) / 794)));
     // Chrome and Safari on iPhone enlarge text to the phone's settings after the page is shown, which
     // breaks the A4 layout. Set from script: the CSS build drops the -webkit- form iOS reads.
@@ -580,6 +623,50 @@ function init(root) {
     sheet.scrollTop = 0;
   };
   $$('[data-pdf]').forEach((button) => button.addEventListener('click', openOffer));
+
+  /* ---------- glass cutting sheet: for the workshop, not part of the client's offer ---------- */
+
+  const holeText = (pane) => {
+    if (!pane.holes.length) return T.gs.none;
+    return pane.holes.map((h) => `⌀${h.d}: ${h.x} ${(h.from ?? pane.edge) === 'right' ? T.gs.edgeRight : T.gs.edgeLeft}, ${h.y} ${T.gs.fromBottom}`).join('<br>');
+  };
+  // Not to scale across a whole wall: each pane is drawn in its own proportions.
+  const paneSvg = (pane) => {
+    const w = pane.w ?? 700;
+    const h = pane.h ?? 2400;
+    const holes = pane.holes.map((o) => {
+      const x = (o.from ?? pane.edge) === 'right' ? w - o.x : o.x;
+      return `<circle cx="${x}" cy="${h - o.y}" r="${Math.max(34, o.d / 2)}" fill="#c0392b"/>`;
+    }).join('');
+    const label = `font-size="150" font-family="Arial" text-anchor="middle" fill="#10201a"`;
+    return `<svg viewBox="-230 -20 ${w + 250} ${h + 220}" role="img"><rect x="0" y="0" width="${w}" height="${h}" fill="#eaf4f0" stroke="#10201a" stroke-width="8"/>${holes}<text x="${w / 2}" y="${h + 160}" ${label}>${pane.w ?? T.gs.program}</text><text transform="translate(-70 ${h / 2}) rotate(-90)" ${label}>${pane.h ?? T.gs.program}</text></svg>`;
+  };
+  const openGlass = async () => {
+    closeOffer();
+    const sheet = document.createElement('div');
+    sheet.id = 'gz-print';
+    sheet.setAttribute('role', 'dialog');
+    sheet.setAttribute('aria-label', T.gs.title);
+    const walls = result.walls.map((w) => ({ w, glass: glassSheet(w, result.height, state) })).filter((x) => x.glass);
+    const body = walls.map(({ w, glass }) => `
+      <h2>${result.walls.length > 1 ? `${T.wallNames[w.id]} · ` : ''}${systemName(w)}</h2>
+      <p>${T.gs.opening}: ${w.width} × ${result.height} ${T.sill} · ${wallLine(w)} · ${T.glasses[state.glass]}</p>
+      ${glass.panes.length ? `<table class="gz-glass"><tr><th>${T.gs.pane}</th><th>${T.gs.qty}</th><th>${T.gs.width}</th><th>${T.gs.height}</th><th>${T.gs.holes}</th></tr>${glass.panes.map((p) => `<tr><td>${T.gs.roles[p.role]}</td><td>${p.qty}</td><td><b>${p.w ?? T.gs.program}</b></td><td><b>${p.h ?? T.gs.program}</b></td><td>${holeText(p)}</td></tr>`).join('')}</table>
+      <div class="gz-glass-draw">${glass.panes.map((p) => `<figure>${paneSvg(p)}<figcaption>${T.gs.roles[p.role]} × ${p.qty}</figcaption></figure>`).join('')}</div>` : ''}
+      <p>${glass.notes.map((n) => T.gs.notes[n]).join(' ')}</p>`).join('');
+    sheet.innerHTML = `
+      <div class="gz-offer-tools"><button type="button" class="button button--mint" data-offer-print>${T.pdf}</button>
+      <button type="button" class="button button--outline" data-offer-close>${T.close}</button></div>
+      <section class="gz-offer-page"><div class="gz-offer-body" style="top:40px"><div class="gz-offer-fit"><h1>${T.gs.title}</h1><p>${new Date().toLocaleDateString('uk-UA')} · <a href="${shareUrl()}">${shareUrl()}</a></p>${body}<p class="gz-offer-small">${T.gs.check}</p></div></div></section>`;
+    showSheet(sheet);
+  };
+  // The sheet is for Space Glass itself: the button appears on a device once opened with ?work.
+  let workshop = new URLSearchParams(location.search).has('work');
+  try {
+    if (workshop) localStorage.setItem('gzWork', '1');
+    workshop ||= localStorage.getItem('gzWork') === '1';
+  } catch { /* storage blocked: the link with ?work still shows it */ }
+  $$('[data-glass]').forEach((button) => { button.hidden = !workshop; button.addEventListener('click', openGlass); });
   addEventListener('keydown', (e) => { if (e.key === 'Escape') closeOffer(); });
 
   render(false);

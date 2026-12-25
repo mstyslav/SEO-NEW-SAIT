@@ -7,14 +7,15 @@
  */
 import {
   ACESFilmicToneMapping, AdditiveBlending, Box3, BoxGeometry, BufferGeometry, CanvasTexture, Color,
-  CylinderGeometry, DirectionalLight, EquirectangularReflectionMapping, ExtrudeGeometry, Group, HemisphereLight, Line,
+  CylinderGeometry, DirectionalLight, EquirectangularReflectionMapping, Group, HemisphereLight, Line,
   LineBasicMaterial, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial,
   PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, PointLight, Raycaster,
-  RepeatWrapping, Scene, ShadowMaterial, Shape, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, TextureLoader,
+  RepeatWrapping, Scene, ShadowMaterial, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, TextureLoader,
   TorusGeometry, Vector2, Vector3, WebGLRenderer
 } from 'three';
-import { fixatorSides } from './model.js';
-import { sectionOf, stem } from './sections.js';
+import { fixatorSides, lockFamily, lockOf } from './model.js';
+import { foldingOf, guillotineOf, slidingOf, stem } from './sections.js';
+import { createProfiles } from './profiles.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -812,34 +813,25 @@ export async function createScene(host, { onSashTap } = {}) {
   /* ---------- construction ---------- */
 
   /* Profiles with their real cross-section (sections.js, millimetres). */
-  const shapeOf = (points, holes = []) => {
-    const path = (list, target) => {
-      list.forEach(([u, v], i) => target[i ? 'lineTo' : 'moveTo'](u / 1000, v / 1000));
-      return target;
-    };
-    const shape = path(points, new Shape());
-    shape.holes = holes.map((hole) => path(hole, new Shape()));
-    return shape;
-  };
-  const extrusion = (shape, length, material) => {
-    const geometry = new ExtrudeGeometry(shape, { depth: length, bevelEnabled: false });
-    geometry.translate(0, 0, -length / 2);
-    const mesh = new Mesh(geometry, material);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    return mesh;
-  };
-  /** A section laid along x at height y (metres); flipped = hanging downwards from y. */
-  const run = (points, length, material, x, y, z, holes, flipped = false) => {
-    const turn = (list) => (flipped ? list.map(([u, v]) => [u, -v]) : list);
-    const mesh = extrusion(shapeOf(turn(points), (holes ?? []).map(turn)), length, material);
-    mesh.rotation.y = Math.PI / 2;
-    mesh.position.set(x, y, z);
-    return mesh;
-  };
+  const { run, post } = createProfiles(1000);
   const rect = (from, to, low, high) => [[from, low], [to, low], [to, high], [from, high]];
+  const rod = (radius, length, material, x, y, z, axis = 'y') => {
+    const mesh = new Mesh(new CylinderGeometry(radius, radius, length, 24), material);
+    mesh.position.set(x, y, z);
+    if (axis === 'z') mesh.rotation.x = Math.PI / 2;
+    if (axis === 'x') mesh.rotation.z = Math.PI / 2;
+    return mesh;
+  };
+  const leaf = (width, height, thickness, material, x, y) => {
+    const pane = box(width, height, thickness, material, x, y, 0);
+    pane.castShadow = false;
+    pane.renderOrder = 2;
+    return pane;
+  };
 
-  /** Threshold, head and side frames of a sliding wall with real sections. */
+  /* ---- sliding ---- */
+
+  /** Threshold, head and side frames of a sliding wall. */
   const slidingFrame = (group, section, W, H, tracks, alu) => {
     const lanes = Math.max(3, tracks);
     const half = (lanes * section.pitch) / 2 + 2;
@@ -848,24 +840,25 @@ export async function createScene(host, { onSashTap } = {}) {
     const rails = (y, flipped) => {
       group.add(run(rect(-half, half, 0, section.base), length, alu, 0, y, 0, [], flipped));
       for (const c of centres) group.add(run(stem(section.base, section.track).map(([u, v]) => [u + c, v]), length, alu, 0, y, 0, [], flipped));
-      for (const edgeU of [-half, half - 1.6]) group.add(run(rect(edgeU, edgeU + 1.6, 0, section.track * 0.7), length, alu, 0, y, 0, [], flipped));
+      for (const edgeU of [-half, half - 1.6]) group.add(run(rect(edgeU, edgeU + 1.6, 0, Math.min(section.track, section.base + 5)), length, alu, 0, y, 0, [], flipped));
     };
     rails(0, false);
     if (section.top === 'track') rails(H, true);
     else {
-      // A box over one channel per sash.
-      group.add(run(rect(-half, half, section.frame - 14, section.frame), length, alu, 0, H - section.frame / 1000, 0, [rect(-half + 1.6, -0.8, section.frame - 12.4, section.frame - 1.6), rect(0.8, half - 1.6, section.frame - 12.4, section.frame - 1.6)]));
+      // A closed box over one channel per sash.
+      const roof = section.frame - 15;
+      group.add(run(rect(-half, half, roof, section.frame), length, alu, 0, H - section.frame / 1000, 0, [rect(-half + 1.6, -0.8, roof + 1.6, section.frame - 1.6), rect(0.8, half - 1.6, roof + 1.6, section.frame - 1.6)]));
       for (let i = 0; i <= lanes; i++) {
         const u = Math.max(-half, Math.min(half - 1.6, (i - lanes / 2) * section.pitch - 0.8));
-        group.add(run(rect(u, u + 1.6, 0, section.frame - 14), length, alu, 0, H - section.frame / 1000, 0));
+        group.add(run(rect(u, u + 1.6, 0, roof), length, alu, 0, H - section.frame / 1000, 0));
       }
     }
     // Side profiles: a back web with a fin between every two tracks.
     for (const dir of [-1, 1]) {
-      group.add(box(0.012, H, half / 500, alu, dir * (W / 2 + 0.024), H / 2, 0));
+      group.add(box(0.008, H, half / 500, alu, dir * (W / 2 + section.side / 1000 - 0.011), H / 2, 0));
       for (let i = 0; i <= lanes; i++) {
         const z = Math.max(-half + 0.8, Math.min(half - 0.8, (i - lanes / 2) * section.pitch));
-        group.add(box(0.027, H, 0.0016, alu, dir * (W / 2 + 0.0045), H / 2, z / 1000));
+        group.add(box(section.side / 1000 - 0.006, H, 0.0016, alu, dir * (W / 2 + section.side / 2000 - 0.01), H / 2, z / 1000));
       }
     }
     return { depth: half / 500, pitch: section.pitch / 1000 };
@@ -880,17 +873,12 @@ export async function createScene(host, { onSashTap } = {}) {
     const top = H / 2 - (section.top === 'track' ? section.gap / 1000 : (section.frame - 16) / 1000);
     const from = bottom + (rail.height - rail.pocket) / 1000;
     const to = top - (topRail.height - topRail.pocket) / 1000;
-    const pane = box(width - 0.008, to - from, 0.01, glass, 0, (from + to) / 2, 0);
-    pane.castShadow = false;
-    pane.renderOrder = 2;
-    g.add(pane);
-    const long = width - 0.064;
+    const thickness = section.glass / 1000;
+    g.add(leaf(width - 0.008, to - from, thickness, glass, 0, (from + to) / 2));
+    const long = width - (section.stile ? 0.004 : 0.064);
     g.add(run(rail.outline, long, alu, 0, bottom, 0, rail.holes));
-    if (topRail.outline) g.add(run(topRail.outline, long, alu, 0, top, 0, topRail.holes, true));
-    else {
-      const w = topRail.width / 2;
-      g.add(run([[-w, 0], [w, 0], [w, topRail.height], [5.3, topRail.height], [5.3, topRail.height - topRail.pocket], [-5.3, topRail.height - topRail.pocket], [-5.3, topRail.height], [-w, topRail.height]], long, alu, 0, top, 0, [], true));
-    }
+    g.add(run(topRail.outline, long, alu, 0, top, 0, topRail.holes, true));
+    if (section.stile) return { g, from, to, framed: true };
     // Black end pieces with the rollers close the rails.
     const w = rail.width / 2;
     for (const dir of [-1, 1]) {
@@ -905,102 +893,157 @@ export async function createScene(host, { onSashTap } = {}) {
     return { g, from, to };
   };
 
+  /* ---- hardware on the glass, after the fittings pages of the catalogues ---- */
+
+  /** `face` is half the thickness of what the fitting sits on; y is measured from the sash centre. */
+  const addHandle = (parent, cfg, x, y, face, { grip, steel }) => {
+    for (const side of [-1, 1]) {
+      const z = side * (face + 0.004);
+      if (cfg.handle === 'knob') {
+        // 1038: a ring ∅32 with a finger hole.
+        const ring = new Mesh(new TorusGeometry(0.012, 0.0045, 12, 32), grip);
+        ring.position.set(x, y, z);
+        parent.add(ring, rod(0.009, 0.003, steel, x, y, side * (face + 0.001), 'z'));
+      } else if (cfg.handle === 'knobSolid') {
+        parent.add(rod(0.016, 0.01, grip, x, y, z, 'z'), rod(0.011, 0.014, grip, x, y, z, 'z'));
+      } else if (cfg.handle === 'knob45' || cfg.handle === 'disc') {
+        // 1045: ∅45, aluminium or stainless.
+        const material = cfg.handle === 'disc' ? steel : grip;
+        const rim = new Mesh(new TorusGeometry(0.0205, 0.002, 10, 40), material);
+        rim.position.set(x, y, side * (face + 0.012));
+        parent.add(rod(0.0225, 0.012, material, x, y, side * (face + 0.006), 'z'), rim);
+      } else if (cfg.handle === 'bar' || cfg.handle === 'bar600') {
+        // 5016S 450 mm on holes 300 apart; 5016 600 mm on 400.
+        const [length, holes] = cfg.handle === 'bar600' ? [0.6, 0.4] : [0.45, 0.3];
+        parent.add(rod(0.0125, length, grip, x, y, side * (face + 0.05)));
+        for (const d of [-holes / 2, holes / 2]) parent.add(rod(0.006, 0.05, steel, x, y + d, side * (face + 0.025), 'z'));
+      }
+    }
+  };
+  /** Glass lock (two rounded halves meeting at the edge of the leaf), for folding doors. */
+  const addGlassLock = (parent, edgeX, dir, y, { steel, grip }) => {
+    for (const side of [-1, 1]) {
+      const z = side * 0.016;
+      parent.add(box(0.035, 0.066, 0.022, steel, edgeX - dir * 0.018, y, z), rod(0.033, 0.022, steel, edgeX - dir * 0.036, y, z, 'z'));
+    }
+    parent.add(rod(0.011, 0.03, grip, edgeX - dir * 0.036, y, -0.035, 'z'));
+  };
+
+  /* ---- locks of the sliding systems, as their catalogues mount them ---- */
+
+  const addLock = (g, o, { alu, steel, plug }) => {
+    const { family, lock, side, sw, leading, railBottom, railFace, lockY, H } = o;
+    const edgeX = side * (sw / 2);
+    const room = -(railFace + 0.001);
+    /** A profile on the outer edge of the end sash, carrying a mortise lock (B15173, 27 x 75). */
+    const stile = () => {
+      g.add(box(0.05, H - 0.1, 0.027, alu, edgeX - side * 0.025, 0, 0));
+      return edgeX - side * 0.025;
+    };
+    if (family === 'slim') {
+      if (!leading) return;
+      if (lock === 'latch') {
+        const x = edgeX - side * 0.08;
+        g.add(box(0.018, 0.08, 0.012, steel, x, railBottom + 0.052, room - 0.006), rod(0.005, 0.03, steel, x, railBottom + 0.01, room - 0.006), box(0.026, 0.008, 0.008, plug, x, railBottom + 0.07, room - 0.015));
+      } else if (lock === 'key') {
+        const x = edgeX - side * 0.12;
+        for (const s of [-1, 1]) g.add(box(0.045, 0.045, 0.016, steel, x, railBottom + 0.05, s * (railFace + 0.008)), rod(0.009, 0.01, plug, x, railBottom + 0.05, s * (railFace + 0.02), 'z'));
+      }
+    }
+    if (lock === 'glass' && o.meeting) {
+      // 5023N: one rounded half on each of the two sashes that meet, 100 mm below a knob.
+      for (const s of [-1, 1]) g.add(box(0.03, 0.07, 0.016, steel, edgeX - side * 0.015, lockY - 0.1, s * 0.013), rod(0.035, 0.016, steel, edgeX - side * 0.03, lockY - 0.1, s * 0.013, 'z'));
+      g.add(rod(0.01, 0.02, plug, edgeX - side * 0.036, lockY - 0.1, -0.03, 'z'));
+    }
+    if (family === 'next') {
+      if (lock === 'smart' && (leading || o.meeting)) {
+        // B05484: a body on the glass, two holes 40 apart, 31 from the edge.
+        const x = edgeX - side * 0.031;
+        g.add(box(0.036, 0.074, 0.018, plug, x, lockY, -0.016), box(0.012, 0.074, 0.02, plug, x - side * 0.02, lockY, -0.032));
+        for (const d of [-0.02, 0.02]) g.add(rod(0.008, 0.006, steel, x, lockY + d, 0.008, 'z'));
+      }
+      if (!leading) return;
+      if (lock === 'key') {
+        const x = stile();
+        g.add(box(0.026, 0.066, 0.006, steel, x, lockY, -0.017), rod(0.0085, 0.008, plug, x, lockY, -0.021, 'z'), box(0.004, 0.022, 0.009, steel, x, lockY - 0.012, -0.02));
+      } else if (lock === 'espag') {
+        const x = stile();
+        for (const s of [-1, 1]) g.add(box(0.03, 0.07, 0.01, steel, x, lockY, s * 0.019), box(0.022, 0.022, 0.02, steel, x, lockY, s * 0.033), box(0.022, 0.12, 0.014, steel, x, lockY - 0.05, s * 0.048));
+        g.add(rod(0.008, 0.006, plug, x, lockY + 0.19, -0.016, 'z'));
+      } else if (lock === 'latch') {
+        const x = stile();
+        g.add(box(0.022, 0.182, 0.006, plug, x, lockY, -0.017), box(0.01, 0.07, 0.008, steel, x, lockY, -0.021));
+      }
+    }
+    if (family === 'max' && (leading || o.meeting)) {
+      // The handle is a flush part of the stile; a keyed lock 5100A / 5100K sits below it.
+      const x = edgeX - side * 0.035;
+      g.add(box(0.026, 0.19, 0.005, plug, x, lockY, -0.0155));
+      if (lock === 'latch') g.add(box(0.012, 0.05, 0.007, steel, x, lockY, -0.019));
+      if (lock === 'apecs' || lock === 'kale') g.add(rod(0.012, 0.008, steel, x, lockY - 0.16, -0.017, 'z'), box(0.003, 0.011, 0.009, plug, x, lockY - 0.16, -0.02));
+    }
+  };
+
+  /* ---- walls ---- */
+
   const buildWall = (cfg, wall, materials) => {
-    const { alu, glass, edge, steel, grip } = materials;
+    const { alu, glass, edge, plug, steel } = materials;
     const overlap = Number(cfg.overlap ?? 13) / 1000;
     const group = new Group();
     const list = [];
     const W = wall.width / 1000;
     const H = cfg.height / 1000;
     if (wall.type === 'none') return { group, list };
-
-    const panel = (width, height, rail = 0.058) => {
-      const g = new Group();
-      const pane = box(width - 0.008, height - rail * 2, 0.01, glass);
-      pane.castShadow = false;
-      pane.renderOrder = 2;
-      g.add(pane);
-      g.add(box(width - 0.004, rail, 0.028, alu, 0, -height / 2 + rail / 2, 0));
-      g.add(box(width - 0.004, rail, 0.028, alu, 0, height / 2 - rail / 2, 0));
-      for (const x of [-width / 2 + 0.006, width / 2 - 0.006]) {
-        const strip = box(0.004, height - rail * 2, 0.012, edge, x, 0, 0);
-        strip.castShadow = false;
-        g.add(strip);
-      }
-      return g;
-    };
-
-    const addHandle = (parent, x) => {
-      for (const z of [-0.022, 0.022]) {
-        if (cfg.handle === 'knob' || cfg.handle === 'knob45') {
-          const size = cfg.handle === 'knob45' ? 1.4 : 1;
-          const ring = new Mesh(new TorusGeometry(0.028 * size, 0.008 * size, 12, 32), grip);
-          ring.position.set(x, 0, z);
-          parent.add(ring);
-        } else if (cfg.handle === 'knobSolid' || cfg.handle === 'disc') {
-          const radius = cfg.handle === 'disc' ? 0.045 : 0.034;
-          const button = new Mesh(new CylinderGeometry(radius, radius, 0.022, 32), cfg.handle === 'disc' ? steel : grip);
-          button.rotation.x = Math.PI / 2;
-          button.position.set(x, 0, z);
-          parent.add(button);
-        } else if (cfg.handle === 'bar' || cfg.handle === 'bar600') {
-          const length = cfg.handle === 'bar600' ? 0.6 : 0.45;
-          const bar = new Mesh(new CylinderGeometry(0.011, 0.011, length, 20), grip);
-          bar.position.set(x, 0, z * 1.7);
-          parent.add(bar);
-          for (const y of [-0.38, 0.38]) parent.add(box(0.012, 0.012, Math.abs(z) * 1.7, grip, x, y * length, z * 0.85));
-        }
-      }
-    };
-
     const n = wall.sashes;
     const sw = W / n;
-    const perSide = wall.opening === 'center' ? Math.ceil(n / 2) : n;
-    const section = wall.type === 'sliding' ? sectionOf(wall.system) : undefined;
-    let depth = wall.type === 'sliding' ? Math.max(3, wall.tracks) * 0.032 + 0.02 : wall.type === 'guillotine' ? 0.15 : 0.06;
-    let pitch = 0.032;
-    const jamb = section ? 0.03 : 0.045;
-
-    if (section) ({ depth, pitch } = slidingFrame(group, section, W, H, wall.tracks, alu));
-    else {
-      group.add(box(W + jamb * 2, 0.018, depth, alu, 0, 0.009, 0));
-      group.add(box(W + jamb * 2, 0.085, depth, alu, 0, H - 0.0425, 0));
-      for (const x of [-W / 2 - jamb / 2, W / 2 + jamb / 2]) group.add(box(jamb, H, depth, alu, x, H / 2, 0));
-    }
-    if (wall.type === 'sliding') {
-      if (!section) for (let t = 0; t < wall.tracks; t++) group.add(box(W, 0.006, 0.009, alu, 0, 0.022, (t - (wall.tracks - 1) / 2) * 0.032));
-      // Fixators: at the bottom of both side profiles, on the room side (z < 0).
-      if (cfg.stopper && cfg.stopper !== 'none') {
-        for (const x of [-W / 2 - jamb / 2, W / 2 + jamb / 2]) {
-          group.add(box(0.06, 0.036, 0.026, steel, x, 0.085, -depth / 2 - 0.013));
-          const knob = new Mesh(new CylinderGeometry(0.014, 0.014, 0.022, 20), steel);
-          knob.rotation.x = Math.PI / 2;
-          knob.position.set(x, 0.085, -depth / 2 - 0.036);
-          group.add(knob);
-        }
-        // The set is one short and one long: say which side gets which.
-        const sides = fixatorSides(wall.opening);
-        (cfg.fixatorLabels ?? []).forEach((text, i) => {
-          const sprite = labelSprite(text, '#d23b2f', '#fff');
-          sprite.scale.set(1, 0.25, 1);
-          sprite.position.set((sides[i ? 'long' : 'short'] === 'left' ? -1 : 1) * (W / 2 - 0.24), 0.24, -depth / 2 - 0.05);
-          group.add(sprite);
-        });
-      }
-    }
-
-    const sashHeight = H - 0.11;
-    const sashY = 0.02 + sashHeight / 2;
 
     if (wall.type === 'guillotine') {
-      const ph = sashHeight / 3;
+      const g4 = guillotineOf(wall.system);
+      const deep = g4.depth / 1000;
+      const headH = g4.box.height / 1000;
+      const inner = rect(-g4.depth / 2 + 4, g4.depth / 2 - 4, 4, g4.box.height - 34);
+      group.add(run(g4.box.outline, W + 0.08, alu, 0, H - headH, 0, [inner]));
+      group.add(box(W + 0.08, 0.004, deep, alu, 0, 0.002, 0));
+      for (const z of [-deep / 2 + 0.002, deep / 2 - 0.002]) group.add(box(W, 0.025, 0.004, alu, 0, 0.0125, z));
+      // Side profiles with three channels; the same between two modules.
+      const posts = [-W / 2, W / 2, ...Array.from({ length: n - 1 }, (_, i) => -W / 2 + sw * (i + 1))];
+      for (const x of posts) {
+        group.add(box(0.016, H - headH, deep, alu, x + (x < -W / 2 + 0.01 ? -0.02 : x > W / 2 - 0.01 ? 0.02 : 0), (H - headH) / 2, 0));
+        for (let i = 0; i <= 3; i++) {
+          const z = ((i - 1.5) * g4.lane) / 1000;
+          group.add(box(Math.abs(x) > W / 2 - 0.01 ? 0.04 : 0.056, H - headH, 0.002, alu, x, (H - headH) / 2, z));
+        }
+      }
+      const ph = (H - headH - 0.02) / 3;
+      const d = g4.sash;
+      const rail = g4.rail / 1000;
       for (let m = 0; m < n; m++) {
         const cx = -W / 2 + sw * (m + 0.5);
-        if (m) group.add(box(0.06, H, depth, alu, -W / 2 + sw * m, H / 2, 0));
         for (let level = 0; level < 3; level++) {
-          const g = panel(sw - 0.05, ph + 0.02, 0.045);
-          const base = 0.02 + ph * (level + 0.5);
-          g.position.set(cx, base, (1 - level) * 0.038);
+          const g = new Group();
+          const width = sw - 0.044;
+          const height = ph + 0.03;
+          if (g4.unit) {
+            // Glazing unit: two panes and the black spacer around them.
+            for (const z of [-0.006, 0.006]) {
+              const pane = leaf(width - 0.03, height - 0.03, 0.005, glass, 0, 0);
+              pane.position.z = z;
+              g.add(pane);
+            }
+            for (const [w, h, x, y] of [[width - 0.06, 0.01, 0, height / 2 - rail], [width - 0.06, 0.01, 0, rail - height / 2], [0.01, height - 2 * rail, width / 2 - rail, 0], [0.01, height - 2 * rail, rail - width / 2, 0]]) g.add(box(w, h, 0.007, plug, x, y, 0));
+          } else g.add(leaf(width - 0.03, height - 0.03, 0.008, glass, 0, 0));
+          const half = d / 2;
+          const channel = [[-half, 0], [half, 0], [half, g4.rail], [half - 3, g4.rail], [half - 3, 8], [-half + 3, 8], [-half + 3, g4.rail], [-half, g4.rail]];
+          g.add(run(channel, width, alu, 0, -height / 2, 0));
+          g.add(run(channel, width, alu, 0, height / 2, 0, [], true));
+          for (const dir of [-1, 1]) g.add(post(channel.map(([u, v]) => [u, v * 0.64]), height - 2 * rail, alu, dir * (width / 2), 0, 0, -dir));
+          // Meeting hook between neighbouring sashes.
+          if (level < 2) g.add(box(width, 0.035, 0.006, alu, 0, height / 2 - 0.018, -(half / 1000 + 0.003)));
+          if (level > 0) g.add(box(width, 0.035, 0.006, alu, 0, -height / 2 + 0.018, half / 1000 + 0.003));
+          if (g4.handrail && level === 2) g.add(run([[-58.5, 0], [58.5, 0], [58.5, 16], [40, 25], [15, 28], [-15, 28], [-40, 25], [-58.5, 16]], width + 0.03, alu, 0, height / 2, 0));
+          if (g4.handle && level === 0) g.add(box(0.022, 0.13, 0.024, steel, width / 2 - 0.05, 0, -(half / 1000 + 0.018)));
+          const base = 0.01 + ph * (level + 0.5);
+          g.position.set(cx, base, ((1 - level) * g4.lane) / 1000);
           group.add(g);
           // Down: the upper sashes come to the bottom one. Up: the lower sashes go to the top one.
           list.push({ group: g, type: wall.type, base, lift: wall.lift === 'up' ? (2 - level) * ph : -level * ph });
@@ -1009,32 +1052,121 @@ export async function createScene(host, { onSashTap } = {}) {
       return { group, list };
     }
 
+    const sliding = wall.type === 'sliding';
+    const folding = wall.type === 'folding';
+    const section = sliding ? slidingOf(wall.system) : null;
+    const family = folding ? foldingOf(wall.system) : null;
+    let depth = 0.06;
+    let pitch = 0;
+
+    if (sliding) ({ depth, pitch } = slidingFrame(group, section, W, H, wall.tracks, alu));
+    else if (folding) {
+      depth = family.depth / 1000;
+      group.add(run(family.head.outline, W + 0.04, alu, 0, H - family.head.height / 1000, 0, family.head.holes));
+      if (family.floor) group.add(run(family.head.outline, W + 0.04, alu, 0, family.head.height / 1000, 0, family.head.holes, true));
+      for (const dir of [-1, 1]) group.add(post(family.jamb, H, alu, dir * (W / 2 + family.side / 1000 - 0.01), H / 2, 0, -dir));
+    } else {
+      // Fixed glazing is not a catalogue system: a plain frame.
+      group.add(box(W + 0.09, 0.03, depth, alu, 0, 0.015, 0));
+      group.add(box(W + 0.09, 0.05, depth, alu, 0, H - 0.025, 0));
+      for (const x of [-W / 2 - 0.0225, W / 2 + 0.0225]) group.add(box(0.045, H, depth, alu, x, H / 2, 0));
+    }
+
+    if (sliding && cfg.stopper && cfg.stopper !== 'none') {
+      // Fixators 1042/1043: a small body on the side profile at the bottom, room side.
+      const outer = section.side / 1000 - 0.01;
+      for (const dir of [-1, 1]) {
+        const x = dir * (W / 2 + outer / 2);
+        group.add(box(0.045, 0.026, 0.024, steel, x, 0.06, -depth / 2 - 0.012), rod(0.01, 0.018, steel, x - dir * 0.008, 0.06, -depth / 2 - 0.032, 'z'));
+      }
+      // The set is one short and one long: say which side gets which.
+      const sides = fixatorSides(wall.opening);
+      (cfg.fixatorLabels ?? []).forEach((text, i) => {
+        const sprite = labelSprite(text, '#d23b2f', '#fff');
+        sprite.scale.set(1, 0.25, 1);
+        sprite.position.set((sides[i ? 'long' : 'short'] === 'left' ? -1 : 1) * (W / 2 - 0.24), 0.24, -depth / 2 - 0.05);
+        group.add(sprite);
+      });
+    }
+
+    const perSide = wall.opening === 'center' ? Math.ceil(n / 2) : n;
     for (let i = 0; i < n; i++) {
       const fromRight = wall.opening === 'right' || (wall.opening === 'center' && i >= perSide);
       const order = fromRight ? n - 1 - i : i;
       const x = -W / 2 + sw * (i + 0.5);
-      // ATRIUM and MOMENTUM hang from deeper profiles than the other systems.
-      const rail = wall.system === 'atrium' || wall.system === 'momentum' ? 0.103 : undefined;
-      const real = section && slidingPanel(section, sw + overlap, H, materials);
-      const g = real ? real.g : panel(wall.type === 'sliding' ? sw + overlap : sw, sashHeight, rail);
-      // Sliding: an aluminium profile with a felt seal on every edge that meets another sash,
-      // in the chosen profile colour; the edges next to the jambs stay bare.
-      if (wall.type === 'sliding') {
-        for (const [meets, dir] of [[i > 0, -1], [i < n - 1, 1]]) {
-          if (!meets) continue;
-          // Real systems: the 20 mm interlock seal profile, thin enough to pass the next sash.
-          if (real) g.add(box(0.02, real.to - real.from, 0.015, alu, dir * ((sw + overlap) / 2 - 0.01), (real.from + real.to) / 2, 0));
-          else g.add(box(0.032, sashHeight - 0.116, 0.024, alu, dir * ((sw + 0.013) / 2 - 0.016), 0, 0));
-        }
-      }
-      // Sliding: each sash of a parking side has its own track; other types share one plane.
-      const z = wall.type === 'sliding' ? (order - (wall.tracks - 1) / 2) * pitch : 0;
-      g.position.set(x, real ? H / 2 : sashY, z);
       const side = fromRight ? -1 : 1;
       const count = wall.opening === 'center' ? (fromRight ? n - perSide : perSide) : n;
       // The leading sash carries the handle: last of a sliding stack, first (door) of a folding one.
-      const leading = wall.type === 'sliding' ? order === count - 1 : order === 0;
-      if (leading && wall.type !== 'fixed') addHandle(g, side * (sw / 2 - 0.09));
+      const leading = sliding ? order === count - 1 : order === 0;
+      let g;
+      let face = 0.005;
+      let z = 0;
+      let railFace = 0.012;
+      let railBottom = 0.02 - H / 2;
+
+      if (sliding) {
+        const real = slidingPanel(section, sw + overlap, H, materials);
+        g = real.g;
+        face = section.glass / 2000;
+        railFace = section.rail.width / 2000;
+        railBottom = section.gap / 1000 - H / 2;
+        const edgeAt = (sw + overlap) / 2;
+        const tall = real.to - real.from;
+        const middle = (real.from + real.to) / 2;
+        if (real.framed) {
+          // MAX SLIM: stiles on both sides of every sash, the wide ones at the ends of the opening.
+          for (const dir of [-1, 1]) {
+            const meets = dir < 0 ? i > 0 : i < n - 1;
+            const wide = (meets ? section.stile.meet : section.stile.end) / 1000;
+            g.add(box(wide, tall + 0.05, section.rail.width / 1000, alu, dir * (edgeAt - wide / 2), middle, 0));
+          }
+        } else {
+          for (const [meets, dir] of [[i > 0, -1], [i < n - 1, 1]]) {
+            if (!meets) continue;
+            // NEXT: seal profile 20 x 8.5 (B15162); SLIM/SMART/TRACK: side seal 4462, 14.5 x 15.
+            const [w, d] = section.joint === 'alu' ? [0.02, 0.0085] : [0.015, 0.0145];
+            g.add(box(w, tall, d, alu, dir * (edgeAt - w / 2), middle, 0));
+          }
+        }
+        z = (order - (wall.tracks - 1) / 2) * pitch;
+      } else if (folding) {
+        g = new Group();
+        const { sash } = family;
+        const bottom = family.gap / 1000 - H / 2;
+        const top = H / 2 - family.top / 1000;
+        const from = bottom + (sash.height - sash.pocket) / 1000;
+        const to = top - (sash.height - sash.pocket) / 1000;
+        g.add(leaf(sw - 0.004, to - from, family.glass / 1000, glass, 0, (from + to) / 2));
+        g.add(run(sash.outline, sw - 0.012, alu, 0, bottom, 0, sash.holes));
+        g.add(run(sash.outline, sw - 0.012, alu, 0, top, 0, sash.holes, true));
+        const half = sash.width / 2;
+        for (const dir of [-1, 1]) {
+          const cx = dir * (sw / 2 - 0.0035);
+          for (const [y, flip] of [[bottom, false], [top, true]]) g.add(run(rect(-half, half, 0, sash.height), 0.006, plug, cx, y, 0, [], flip));
+          const strip = box(0.003, to - from, 0.012, edge, dir * (sw / 2 - 0.002), (from + to) / 2, 0);
+          strip.castShadow = false;
+          g.add(strip);
+        }
+        face = family.glass / 2000;
+        railFace = sash.width / 2000;
+        railBottom = bottom;
+      } else {
+        g = new Group();
+        g.add(leaf(sw - 0.008, H - 0.13, 0.01, glass, 0, 0));
+        for (const y of [-H / 2 + 0.059, H / 2 - 0.079]) g.add(box(sw - 0.004, 0.058, 0.028, alu, 0, y, 0));
+      }
+
+      const handleY = Math.min(1.1, H * 0.55) - H / 2;
+      if (leading && (sliding || folding) && !(sliding && section.stile)) addHandle(g, cfg, side * (sw / 2 - 0.1), handleY, face, materials);
+      if (folding && leading) addGlassLock(g, side * (sw / 2), side, handleY - (cfg.handle === 'bar' || cfg.handle === 'bar600' ? 0 : 0.1), materials);
+      if (folding && !leading) {
+        // Sash fixator B8501438 on the bottom profile, its pin going down.
+        const lx = side * (sw / 2 - 0.09);
+        g.add(box(0.035, 0.07, 0.012, plug, lx, railBottom + 0.05, -(railFace + 0.006)), rod(0.008, 0.012, steel, lx, railBottom + 0.065, -(railFace + 0.016), 'z'), rod(0.006, 0.03, steel, lx, railBottom + 0.004, -(railFace + 0.008)));
+      }
+      if (sliding) addLock(g, { family: lockFamily(wall.system), lock: lockOf(wall, cfg.lock), section, sw, side, leading, meeting: wall.opening === 'center' && order === count - 1, lockY: handleY, railBottom, railFace, H }, materials);
+
+      g.position.set(x, H / 2, z);
       group.add(g);
       list.push({ group: g, type: wall.type, x, z, order, side, sw, count, W });
     }
