@@ -97,7 +97,13 @@ const { hardware } = await import('../src/scripts/glazing/model.js');
 const table = JSON.parse(fs.readFileSync('src/pricing/configs/glazing-hardware.json', 'utf8'));
 const slide = [{ type: 'sliding', opening: 'center', sashes: 6 }, { type: 'folding', opening: 'left', sashes: 8 }];
 assert.deepEqual(hardware(slide, { handle: 'knob', jamb: 'felt' }, table, 44.3), { items: [], pending: [], uah: 0 }, 'basic set adds nothing');
-assert.deepEqual(hardware(slide, { overlap: '25', lock: 'key' }, table, 44.3).pending.map((p) => [p.option, p.count]), [['lock', 2], ['overlap', 5]]);
+assert.deepEqual(hardware(slide, { overlap: '25', lock: 'key' }, table, 44.3).pending.map((p) => [p.option, p.count]), [['overlap', 5]]);
+// Owner's lock prices 2026-12-25; the same choice is another part, with another price, in each family.
+const lockUsd = (system, lock, opening = 'left') => hardware([{ type: 'sliding', system, opening, sashes: 4 }], { lock }, table, 1).uah;
+assert.deepEqual(['latch', 'key'].map((l) => lockUsd('sliding-slim', l)), [20, 60]);
+assert.equal(lockUsd('sliding-slim', 'key', 'center'), 120, 'two pieces when opening from the centre');
+assert.deepEqual([['glass', 'center'], ['smart'], ['key'], ['espag'], ['latch']].map(([l, o]) => lockUsd('sliding-next', l, o)), [60, 50, 100, 100, 50]);
+assert.deepEqual(['latch', 'apecs', 'kale'].map((l) => lockUsd('sliding-max-slim', l)), [50, 100, 100]);
 // Owner prices 2026-12-25: fixators are a set per opening (one short, one long, $25 each); second profile $30 per joint.
 const fixed = hardware(slide, { stopper: 'set', seal: 'two' }, table, 44.3);
 assert.deepEqual(fixed.items.map((i) => [i.option, i.count, i.uah]), [['stopper', 1, 2215], ['seal', 5, 6645]]);

@@ -203,6 +203,9 @@ export function locksFor(system, opening) {
 /** The lock of a sliding wall: links sent before may name one the system does not have. */
 export const lockOf = (wall, lock) => (locksFor(wall.system, wall.opening).includes(lock) ? lock : 'none');
 
+/** A price of the hardware table: one number, or one per lock family (the same id is another part there). */
+export const usdOf = (price, family) => (price && typeof price === 'object' ? price[family] ?? null : price);
+
 /**
  * Hardware chosen for the sliding walls. `table` is src/pricing/configs/glazing-hardware.json:
  * options with a price are added, options without one are only listed as `pending`.
@@ -228,8 +231,9 @@ export function hardware(walls, state, table, usdRateUah) {
     }
     for (const [family, count] of groups) {
       const item = { option, value: chosen, count, ...(family ? { family } : {}) };
-      if (usd[chosen] === null) pending.push(item);
-      else items.push({ ...item, uah: Math.round(count * usd[chosen] * usdRateUah) });
+      const price = usdOf(usd[chosen], family);
+      if (price === null) pending.push(item);
+      else items.push({ ...item, uah: Math.round(count * price * usdRateUah) });
     }
   }
   return { items, pending, uah: items.reduce((sum, item) => sum + item.uah, 0) };

@@ -1,5 +1,5 @@
 /** Wires the controls of GlazingConfigurator.astro to the model, the drawing and the 3D scene. */
-import { lockFamily, lockOf, locksFor, project, getSystem, SHAPES, ENVIRONMENTS, standardColor, isStandardColor } from './model.js';
+import { lockFamily, lockOf, locksFor, usdOf, project, getSystem, SHAPES, ENVIRONMENTS, standardColor, isStandardColor } from './model.js';
 import { glassSheet } from './glass.js';
 import { drawingSvg } from './drawing.js';
 import { encodeShort, decode, decodeShort } from './link.js';
@@ -415,7 +415,7 @@ function init(root) {
   /* ---------- hardware information: pictures, prices, choice ---------- */
 
   const hwPrice = (key, value) => {
-    const usd = rates.hardware[key]?.usd[value];
+    const usd = usdOf(rates.hardware[key]?.usd[value], key === 'lock' ? lockFamily(lockWall().system) : undefined);
     return usd === 0 ? T.hwIncluded : usd == null ? T.hwAsk : `+ ${money(Math.round(usd * rates.usdRateUah))} / шт`;
   };
   const infoBox = $('[data-infobox]');
