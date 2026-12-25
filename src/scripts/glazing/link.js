@@ -17,7 +17,12 @@ const OPENING = { left: '', center: 'c', right: 'r' };
 const EXTRAS = {
   glass: ['g', ['clear', 'graphite', 'bronze', 'satin']],
   color: ['c', ['7016', '9005', '9016', 'anodized']],
-  handle: ['k', ['knob', 'bar', 'none']]
+  handle: ['k', ['knob', 'bar', 'none', 'knob45']],
+  lock: ['x', ['none', 'latch', 'key']],
+  stopper: ['y', ['none', 'short', 'long']],
+  overlap: ['o', ['13', '25']],
+  seal: ['d', ['one', 'two']],
+  jamb: ['j', ['felt', 'none']]
 };
 const keyOf = (map, value) => Object.keys(map).find((key) => map[key] === value);
 

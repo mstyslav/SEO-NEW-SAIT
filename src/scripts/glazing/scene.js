@@ -738,7 +738,8 @@ export async function createScene(host, { onSashTap } = {}) {
   /* ---------- construction ---------- */
 
   const buildWall = (cfg, wall, materials) => {
-    const { alu, glass, edge, steel } = materials;
+    const { alu, glass, edge, steel, grip } = materials;
+    const overlap = Number(cfg.overlap ?? 13) / 1000;
     const group = new Group();
     const list = [];
     const W = wall.width / 1000;
@@ -763,15 +764,16 @@ export async function createScene(host, { onSashTap } = {}) {
 
     const addHandle = (parent, x) => {
       for (const z of [-0.022, 0.022]) {
-        if (cfg.handle === 'knob') {
-          const ring = new Mesh(new TorusGeometry(0.028, 0.008, 12, 32), steel);
+        if (cfg.handle === 'knob' || cfg.handle === 'knob45') {
+          const size = cfg.handle === 'knob45' ? 1.4 : 1;
+          const ring = new Mesh(new TorusGeometry(0.028 * size, 0.008 * size, 12, 32), grip);
           ring.position.set(x, 0, z);
           parent.add(ring);
         } else if (cfg.handle === 'bar') {
-          const bar = new Mesh(new CylinderGeometry(0.011, 0.011, 0.45, 20), steel);
+          const bar = new Mesh(new CylinderGeometry(0.011, 0.011, 0.45, 20), grip);
           bar.position.set(x, 0, z * 1.7);
           parent.add(bar);
-          for (const y of [-0.17, 0.17]) parent.add(box(0.012, 0.012, Math.abs(z) * 1.7, steel, x, y, z * 0.85));
+          for (const y of [-0.17, 0.17]) parent.add(box(0.012, 0.012, Math.abs(z) * 1.7, grip, x, y, z * 0.85));
         }
       }
     };
@@ -814,7 +816,12 @@ export async function createScene(host, { onSashTap } = {}) {
       const x = -W / 2 + sw * (i + 0.5);
       // ATRIUM and MOMENTUM hang from deeper profiles than the other systems.
       const rail = wall.system === 'atrium' || wall.system === 'momentum' ? 0.103 : undefined;
-      const g = panel(wall.type === 'sliding' ? sw + 0.013 : sw, sashHeight, rail);
+      const g = panel(wall.type === 'sliding' ? sw + overlap : sw, sashHeight, rail);
+      // Fixator: a pin at the foot of the sash, seen from inside.
+      if (wall.type === 'sliding' && cfg.stopper && cfg.stopper !== 'none') {
+        const length = cfg.stopper === 'long' ? 0.42 : 0.14;
+        g.add(box(0.014, length, 0.014, steel, -sw / 2 + 0.07, -sashHeight / 2 + length / 2, -0.024));
+      }
       // Sliding: an aluminium profile with a felt seal on every edge that meets another sash,
       // in the chosen profile colour; the edges next to the jambs stay bare.
       if (wall.type === 'sliding') {
@@ -850,7 +857,9 @@ export async function createScene(host, { onSashTap } = {}) {
         envMapIntensity: 0.7, depthWrite: false
       }),
       edge: std(0x9fc4bb, 0.6, { transparent: true, opacity: 0.35 }),
-      steel: std(0xc9ccce, 0.22, { metalness: 1 })
+      steel: std(0xc9ccce, 0.22, { metalness: 1 }),
+      // The handle takes the profile colour.
+      grip: std(colour.hex, Math.max(0.2, colour.roughness - 0.15), { metalness: Math.max(0.4, colour.metalness) })
     };
     const { W, D } = size(cfg);
     // Each wall is built facing +z and then turned so that +z points out of the room.

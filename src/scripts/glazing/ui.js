@@ -17,7 +17,7 @@ function init(root) {
   const state = {
     env: 'terrace', shape: 'straight', height: 2500,
     walls: { front: wall(5000, 5), left: wall(3000, 3), right: wall(3000, 3), back: wall(5000, 5) },
-    glass: 'clear', color: '7016', handle: 'knob', installation: false, mood: 'day', dimensions: false
+    glass: 'clear', color: '7016', handle: 'knob', lock: 'none', stopper: 'none', overlap: '13', seal: 'one', jamb: 'felt', installation: false, mood: 'day', dimensions: false
   };
   const lastSystem = { sliding: 'sliding-next', folding: 'momentum', guillotine: 'giliotina-mono', fixed: 'fixed', none: 'none' };
   const URL_KEYS = { e: 'env', f: 'shape', h: 'height', g: 'glass', c: 'color', k: 'handle', i: 'installation' };
@@ -73,12 +73,21 @@ function init(root) {
     `${T.glass}: ${T.glasses[state.glass]}`,
     `${T.color}: ${T.colors[state.color]}`,
     `${T.handle}: ${T.handles[state.handle]}`,
+    ...(result.walls.some((w) => w.type === 'sliding')
+      ? ['lock', 'stopper', 'overlap', 'seal', 'jamb'].map((key) => `${T.hw[key]}: ${T.hwValues[key][state[key]]}`)
+      : []),
     `${T.installation}: ${state.installation ? T.included : T.notIncluded}`
   ];
 
   const drawings = () => result.walls
     .map((w) => `<figure>${result.walls.length > 1 ? `<figcaption>${T.wallNames[w.id]}</figcaption>` : ''}${drawingSvg({ ...w, height: result.height }, T.types.none)}</figure>`)
     .join('');
+
+  const hardwareName = (item) => `${T.hw[item.option]}: ${T.hwValues[item.option]?.[item.value] ?? T.handles[item.value]} × ${item.count}`;
+  const hardwareRows = () => [
+    ...result.hardware.items.map((item) => [hardwareName(item), money(item.uah)]),
+    ...result.hardware.pending.map((item) => [hardwareName(item), T.hwAsk])
+  ];
 
   const render = (fromUser = true) => {
     if (state.env === 'interior' && state.shape === 'box') state.shape = 'u';
@@ -144,11 +153,14 @@ function init(root) {
     $('[data-current="glass"]').textContent = T.glasses[state.glass];
     $('[data-current="color"]').textContent = T.colors[state.color];
 
-    const sum = state.installation ? result.totalUah : result.productUah;
-    const note = state.installation ? T.withExtra : T.excluded;
+    const sum = state.installation ? result.totalUah : result.goodsUah;
+    const note = [state.installation ? T.withExtra : T.excluded, result.hardware.pending.length ? T.hwPending : ''].filter(Boolean).join('; ');
+    $('[data-hardware]').hidden = !result.walls.some((x) => x.type === 'sliding');
+    $('[data-nodes-open]').hidden = $('[data-hardware]').hidden;
     const total = result.priced ? money(sum) : T.request;
     $('[data-wall-rows]').innerHTML = result.walls
       .map((x) => `<div><dt>${T.wallNames[x.id]} · ${systemName(x)}</dt><dd>${x.price.priced ? money(x.price.productUah) : T.request}</dd></div>`)
+      .concat(hardwareRows().map(([name, value]) => `<div><dt>${name}</dt><dd>${value}</dd></div>`))
       .join('');
     $('[data-area]').textContent = `${result.areaM2.toFixed(2)} m²`;
     $$('[data-install]').forEach((box) => { box.checked = state.installation; });
@@ -265,8 +277,8 @@ function init(root) {
       name: T.product_name,
       category: 'frameless_glazing',
       configuration: specLines().join(' · '),
-      price: state.installation ? result.totalUah : result.productUah,
-      pricing: { locale, category: 'frameless_glazing', productName: T.product_name, parameters: structuredClone(state), areaM2: result.areaM2, productUah: result.productUah, extrasUah: 0, installationUah: state.installation ? result.installationUah : 0, totalUah: state.installation ? result.totalUah : result.productUah },
+      price: state.installation ? result.totalUah : result.goodsUah,
+      pricing: { locale, category: 'frameless_glazing', productName: T.product_name, parameters: structuredClone(state), areaM2: result.areaM2, productUah: result.productUah, extrasUah: result.hardware.uah, installationUah: state.installation ? result.installationUah : 0, totalUah: state.installation ? result.totalUah : result.goodsUah },
       quantity: 1
     });
     localStorage.setItem('spaceGlassProject', JSON.stringify(project));
@@ -275,13 +287,57 @@ function init(root) {
   });
 
   // "PDF": a print sheet with renders, drawing and specification; the browser saves it as PDF.
+  /* ---------- joints close up ---------- */
+
+  let nodes = null;
+  let node = 'corner';
+  let apart = false;
+  const nodeOptions = () => {
+    const sliding = result.walls.find((w) => w.id === edit && w.type === 'sliding') ?? result.walls.find((w) => w.type === 'sliding');
+    const { color, handle, lock, stopper, overlap, seal, jamb } = state;
+    return { color, handle, lock, stopper, overlap, seal, jamb, rails: sliding?.tracks ?? 3 };
+  };
+  const nodeList = () => ['corner', 'track', 'joint', 'handle', 'stopper'].filter((n) => n !== 'stopper' || state.stopper !== 'none');
+  const nodeViewer = async () => {
+    if (nodes) return nodes;
+    const [{ createNodes }, { PROFILE_COLORS }] = await Promise.all([import('./nodes.js'), import('./scene.js')]);
+    nodes = createNodes($('[data-nodes-canvas]'), PROFILE_COLORS);
+    return nodes;
+  };
+  const showNode = () => {
+    if (!nodeList().includes(node)) node = 'corner';
+    $$('[data-node]').forEach((b) => {
+      b.hidden = !nodeList().includes(b.dataset.node);
+      b.setAttribute('aria-pressed', String(b.dataset.node === node));
+    });
+    const keys = nodes.show(node, nodeOptions());
+    nodes.explode(apart, false);
+    $('[data-node-parts]').innerHTML = keys.map((k) => `<li>${T.parts[k]}</li>`).join('');
+  };
+  const nodesBox = $('[data-nodes]');
+  const closeNodes = () => { nodesBox.hidden = true; document.body.classList.remove('gz-offer-open'); };
+  $('[data-nodes-open]').addEventListener('click', async () => {
+    nodesBox.hidden = false;
+    document.body.classList.add('gz-offer-open');
+    await nodeViewer();
+    showNode();
+  });
+  $('[data-nodes-close]').addEventListener('click', closeNodes);
+  $$('[data-node]').forEach((b) => b.addEventListener('click', () => { node = b.dataset.node; showNode(); }));
+  $('[data-explode]').addEventListener('click', (e) => {
+    apart = !apart;
+    e.currentTarget.textContent = apart ? T.assemble : T.disassemble;
+    nodes?.explode(apart);
+  });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') closeNodes(); });
+
   /* ---------- commercial offer: shown on screen first, then saved as PDF ---------- */
 
   const closeOffer = () => {
     document.getElementById('gz-print')?.remove();
     document.body.classList.remove('gz-offer-open');
   };
-  const openOffer = () => {
+  const openOffer = async () => {
     closeOffer();
     $('[data-viewport]').classList.remove('gz-full');
     const sheet = document.createElement('div');
@@ -293,17 +349,31 @@ function init(root) {
     const date = today.toLocaleDateString('uk-UA');
     const number = `КП-${date.split('.').reverse().join('')}-${String(today.getTime()).slice(-4)}`;
     const cost = (value) => (value === undefined ? T.request : money(value));
-    const total = result.priced ? money(state.installation ? result.totalUah : result.productUah) : T.request;
+    const total = result.priced ? money(state.installation ? result.totalUah : result.goodsUah) : T.request;
     const items = result.walls.filter((w) => w.type !== 'none').map((w) => [
       `<b>${systemName(w)}</b><span>${result.walls.length > 1 ? `${T.wallNames[w.id]} · ` : ''}${w.width} × ${result.height} мм · ${w.price.areaM2.toFixed(2)} m²</span><span>${wallLine(w).split(', ').slice(2).join(', ')}</span><span>${T.glass}: ${T.glasses[state.glass]} · ${T.color}: ${T.colors[state.color]} · ${T.handle}: ${T.handles[state.handle]}</span>`,
       cost(w.price.productUah)
     ]);
+    for (const [name, value] of hardwareRows()) items.push([`<b>${name}</b>`, value]);
     if (state.installation) items.push([`<b>${T.installation}</b><span>${result.areaM2.toFixed(2)} m²</span>`, result.priced ? money(result.installationUah) : T.request]);
     items.push([`<b>${T.delivery}</b>`, T.separately]);
     const header = `<header><img src="/images/space-glass-brand-logo-250.jpg" alt="Space Glass"><div class="gz-offer-title"><h1>${T.printTitle}</h1><span>№ ${number} · ${date}</span></div><address>+38 (073) 425 14 00<br>info@space-glass.com.ua<br>space-glass.com.ua</address></header>`;
     const renders = scene
       ? `<div class="gz-offer-images"><img alt="${T.persp}" src="${scene.snapshot('angle')}"><img alt="${T.front}" src="${scene.snapshot('outside')}"></div>`
       : '';
+    // Close-ups of the joints as configured; the offer is still complete without them.
+    let joints = '';
+    if (result.walls.some((w) => w.type === 'sliding')) {
+      try {
+        const viewer = await nodeViewer();
+        joints = nodeList().map((name) => {
+          const { keys, image } = viewer.snapshot(name, nodeOptions());
+          return `<figure class="gz-offer-node"><img alt="${T.nodes[name]}" src="${image}"><figcaption><b>${T.nodes[name]}</b><ol>${keys.map((k) => `<li>${T.parts[k]}</li>`).join('')}</ol></figcaption></figure>`;
+        }).join('');
+      } catch (error) {
+        console.warn('Joint pictures unavailable', error);
+      }
+    }
     sheet.innerHTML = `
       <div class="gz-offer-tools"><button type="button" class="button button--mint" data-offer-print>${T.pdf}</button>
       <button type="button" class="button button--outline" data-offer-close>${T.close}</button></div>
@@ -320,6 +390,7 @@ function init(root) {
         <h2>${T.specTitle}</h2>
         <table class="gz-offer-spec">${specLines().map((l) => row(...l.split(/: (.*)/s).slice(0, 2))).join('')}${row(T.area, `${result.areaM2.toFixed(2)} m²`)}</table>
       </section>
+      ${joints ? `<section class="gz-offer-page">${header}<h2>${T.nodesTitle}</h2><div class="gz-offer-nodes">${joints}</div><p>${T.nodesNote}</p></section>` : ''}
       <section class="gz-offer-page">${header}
         <h2>${T.termsTitle}</h2>
         <ol class="gz-offer-terms">${[...T.terms, state.installation ? T.termInstallIn : T.termInstallOut].map((t) => `<li>${t}</li>`).join('')}</ol>

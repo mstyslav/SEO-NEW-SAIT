@@ -3,6 +3,7 @@
 // src/scripts/glazing/model.js, the picture in src/scripts/glazing/scene.js (three.js, loaded lazily).
 import tariffs from '../../pricing/tariffs.json';
 import framelessConfig from '../../pricing/configs/frameless-glazing.json';
+import hardwareTable from '../../pricing/configs/glazing-hardware.json';
 import { USD_UAH } from '../../pricing/currency';
 import { SYSTEMS, LIMITS, TYPES, OPENINGS, SHAPES, ENVIRONMENTS } from '../../scripts/glazing/model.js';
 import { localizedPath } from '../../i18n/helpers';
@@ -21,6 +22,7 @@ const rates = {
   installationUsdM2: 70,
   installationRateUah: 46,
   usdRateUah: USD_UAH,
+  hardware: hardwareTable,
   multipliers: { folding: multiplier('folding'), sliding: multiplier('sliding') }
 };
 
@@ -41,7 +43,7 @@ const T = {
     width: 'Ширина, мм', height: 'Висота, мм', sashes: 'Кількість стулок', modules: 'Кількість модулів', sashWidth: 'Ширина стулки ≈',
     glass: 'Скло', glasses: { clear: 'Прозоре', graphite: 'Графіт', bronze: 'Бронза', satin: 'Сатин' },
     color: 'Колір профілю', colors: { '7016': 'Антрацит RAL 7016', '9005': 'Чорний RAL 9005', '9016': 'Білий RAL 9016', anodized: 'Анодований алюміній' },
-    handle: 'Ручка', handles: { knob: 'Кнопка-кільце', bar: 'Ручка-скоба', none: 'Без ручки' },
+    handle: 'Ручка', handles: { knob: 'Кнопка Ø32', knob45: 'Кнопка Ø45', bar: 'Ручка-скоба', none: 'Без ручки' },
     optionsNote: 'Тонування, колір і фурнітура уточнюються менеджером і можуть змінити вартість.',
     install: 'Монтаж', yes: 'Додати монтаж',
     area: 'Площа', product: 'Конструкція', installation: 'Монтаж', total: 'Вартість', excluded: 'без монтажу та доставки', notIncluded: 'не входить у ціну', extraTitle: 'Окремо, не входить у вартість', installationExtra: 'Монтаж (орієнтовно)', addInstall: 'Додати монтаж', withExtra: 'з монтажем, без доставки', delivery: 'Доставка', separately: 'розраховується окремо', viewOffer: 'Переглянути КП', offerShort: 'КП', close: 'Закрити', request: 'За запитом', none: 'Не вибрано',
@@ -59,7 +61,13 @@ const T = {
     formTitle: 'Надіслати заявку з цим проєктом', formText: 'Отримаєте пропозицію з обраною конфігурацією. Заміри та попередній розрахунок — без зобов’язань.',
     name: 'Ім’я', phone: 'Телефон', city: 'Місто', comment: 'Коментар', sizesOwn: 'Це мої точні розміри', sizesMeasure: 'Потрібен замір / розміри приблизні',
     consent: 'Погоджуюсь із', policy: 'політикою конфіденційності', send: 'Надіслати заявку',
-    printTitle: 'Комерційна пропозиція (попередня)', printDate: 'Дата', printLink: 'Посилання на проєкт', front: 'Вигляд зсередини', persp: 'Перспектива', drawing: 'Креслення (вигляд з вулиці)', product_name: 'Безрамне скління', client: 'Замовник', object: 'Адреса об’єкта', itemName: 'Найменування та характеристики', sum: 'Вартість', grandTotal: 'Разом', specTitle: 'Специфікація', termsTitle: 'Умови', contractor: 'Виконавець',
+    printTitle: 'Комерційна пропозиція (попередня)', printDate: 'Дата', printLink: 'Посилання на проєкт', front: 'Вигляд зсередини', persp: 'Перспектива', drawing: 'Креслення (вигляд з вулиці)', product_name: 'Безрамне скління', hwTitle: 'Фурнітура розсувної системи', hwNote: 'Колір ручки збігається з кольором профілю.', hwAsk: 'ціну уточнимо', hwPending: 'вибрана фурнітура рахується окремо',
+    hw: { handle: 'Ручка', lock: 'Замок', stopper: 'Фіксатор стулки', overlap: 'Перехлест скла', seal: 'Між стулками', jamb: 'Боковий профіль' },
+    hwValues: { lock: { none: 'Без замка', latch: 'Клямка', key: 'З ключем' }, stopper: { none: 'Без фіксатора', short: 'Короткий', long: 'Довгий' }, overlap: { '13': '13 мм', '25': '25 мм' }, seal: { one: 'Один профіль з фетром', two: 'Два профілі з фетром' }, jamb: { felt: 'З фетром', none: 'Без ущільнювача' } },
+    nodesButton: 'Вузли крупно', nodesTitle: 'Вузли вашої конструкції', nodesNote: 'Схематичні зображення для пояснення будови; точні перерізи залежать від системи та підтверджуються після заміру.', disassemble: 'Розібрати', assemble: 'Зібрати',
+    nodes: { corner: 'Верхній кут', track: 'Нижні напрямні', joint: 'Стик стулок', handle: 'Ручка та замок', stopper: 'Фіксатор' },
+    parts: { head: 'Верхній профіль із доріжками', jamb: 'Боковий профіль', sash: 'Стулка з профілем', screws: 'Кріплення кута', felt: 'Фетровий ущільнювач', sill: 'Нижній профіль із рейками', rollers: 'Роликова каретка', shoe: 'Нижній профіль стулки', glass: 'Загартоване скло', glassA: 'Скло першої стулки', glassB: 'Скло другої стулки', stile: 'Вертикальний профіль', stile2: 'Другий вертикальний профіль', brush: 'Щітка з фетру', front: 'Ручка ззовні', back: 'Ручка зсередини', washers: 'Захисні шайби', lockLatch: 'Замок-клямка', lockKey: 'Замок із ключем', pinShort: 'Короткий фіксатор', pinLong: 'Довгий фіксатор', socket: 'Гніздо в порозі' },
+    client: 'Замовник', object: 'Адреса об’єкта', itemName: 'Найменування та характеристики', sum: 'Вартість', grandTotal: 'Разом', specTitle: 'Специфікація', termsTitle: 'Умови', contractor: 'Виконавець',
     terms: ['Пропозиція є попередньою. Остаточна вартість підтверджується після заміру та перевірки технічного завдання.', 'Термін дії пропозиції — 14 календарних днів.', 'Строк виготовлення погоджується після заміру та передоплати.', 'Гарантія на конструкції — 2 роки відповідно до договору.', 'Доставка не входить у вартість і розраховується окремо.'],
     termInstallIn: 'Монтаж включено у вартість; умови монтажу підтверджуються після заміру.', termInstallOut: 'Монтаж не входить у вартість і замовляється окремо.'
   },
@@ -79,7 +87,7 @@ const T = {
     width: 'Ширина, мм', height: 'Высота, мм', sashes: 'Количество створок', modules: 'Количество модулей', sashWidth: 'Ширина створки ≈',
     glass: 'Стекло', glasses: { clear: 'Прозрачное', graphite: 'Графит', bronze: 'Бронза', satin: 'Сатин' },
     color: 'Цвет профиля', colors: { '7016': 'Антрацит RAL 7016', '9005': 'Чёрный RAL 9005', '9016': 'Белый RAL 9016', anodized: 'Анодированный алюминий' },
-    handle: 'Ручка', handles: { knob: 'Кнопка-кольцо', bar: 'Ручка-скоба', none: 'Без ручки' },
+    handle: 'Ручка', handles: { knob: 'Кнопка Ø32', knob45: 'Кнопка Ø45', bar: 'Ручка-скоба', none: 'Без ручки' },
     optionsNote: 'Тонировка, цвет и фурнитура уточняются менеджером и могут изменить стоимость.',
     install: 'Монтаж', yes: 'Добавить монтаж',
     area: 'Площадь', product: 'Конструкция', installation: 'Монтаж', total: 'Стоимость', excluded: 'без монтажа и доставки', notIncluded: 'не входит в цену', extraTitle: 'Отдельно, не входит в стоимость', installationExtra: 'Монтаж (ориентировочно)', addInstall: 'Добавить монтаж', withExtra: 'с монтажом, без доставки', delivery: 'Доставка', separately: 'рассчитывается отдельно', viewOffer: 'Посмотреть КП', offerShort: 'КП', close: 'Закрыть', request: 'По запросу', none: 'Не выбрано',
@@ -97,7 +105,13 @@ const T = {
     formTitle: 'Отправить заявку с этим проектом', formText: 'Получите предложение с выбранной конфигурацией. Замеры и предварительный расчёт — без обязательств.',
     name: 'Имя', phone: 'Телефон', city: 'Город', comment: 'Комментарий', sizesOwn: 'Это мои точные размеры', sizesMeasure: 'Нужен замер / размеры примерные',
     consent: 'Соглашаюсь с', policy: 'политикой конфиденциальности', send: 'Отправить заявку',
-    printTitle: 'Коммерческое предложение (предварительное)', printDate: 'Дата', printLink: 'Ссылка на проект', front: 'Вид изнутри', persp: 'Перспектива', drawing: 'Чертёж (вид с улицы)', product_name: 'Безрамное остекление', client: 'Заказчик', object: 'Адрес объекта', itemName: 'Наименование и характеристики', sum: 'Стоимость', grandTotal: 'Итого', specTitle: 'Спецификация', termsTitle: 'Условия', contractor: 'Исполнитель',
+    printTitle: 'Коммерческое предложение (предварительное)', printDate: 'Дата', printLink: 'Ссылка на проект', front: 'Вид изнутри', persp: 'Перспектива', drawing: 'Чертёж (вид с улицы)', product_name: 'Безрамное остекление', hwTitle: 'Фурнитура раздвижной системы', hwNote: 'Цвет ручки совпадает с цветом профиля.', hwAsk: 'цену уточним', hwPending: 'выбранная фурнитура считается отдельно',
+    hw: { handle: 'Ручка', lock: 'Замок', stopper: 'Фиксатор створки', overlap: 'Перехлёст стекла', seal: 'Между створками', jamb: 'Боковой профиль' },
+    hwValues: { lock: { none: 'Без замка', latch: 'Защёлка', key: 'С ключом' }, stopper: { none: 'Без фиксатора', short: 'Короткий', long: 'Длинный' }, overlap: { '13': '13 мм', '25': '25 мм' }, seal: { one: 'Один профиль с фетром', two: 'Два профиля с фетром' }, jamb: { felt: 'С фетром', none: 'Без уплотнителя' } },
+    nodesButton: 'Узлы крупно', nodesTitle: 'Узлы вашей конструкции', nodesNote: 'Схематичные изображения для объяснения устройства; точные сечения зависят от системы и подтверждаются после замера.', disassemble: 'Разобрать', assemble: 'Собрать',
+    nodes: { corner: 'Верхний угол', track: 'Нижние направляющие', joint: 'Стык створок', handle: 'Ручка и замок', stopper: 'Фиксатор' },
+    parts: { head: 'Верхний профиль с дорожками', jamb: 'Боковой профиль', sash: 'Створка с профилем', screws: 'Крепление угла', felt: 'Фетровый уплотнитель', sill: 'Нижний профиль с рельсами', rollers: 'Роликовая каретка', shoe: 'Нижний профиль створки', glass: 'Закалённое стекло', glassA: 'Стекло первой створки', glassB: 'Стекло второй створки', stile: 'Вертикальный профиль', stile2: 'Второй вертикальный профиль', brush: 'Щётка из фетра', front: 'Ручка снаружи', back: 'Ручка изнутри', washers: 'Защитные шайбы', lockLatch: 'Замок-защёлка', lockKey: 'Замок с ключом', pinShort: 'Короткий фиксатор', pinLong: 'Длинный фиксатор', socket: 'Гнездо в пороге' },
+    client: 'Заказчик', object: 'Адрес объекта', itemName: 'Наименование и характеристики', sum: 'Стоимость', grandTotal: 'Итого', specTitle: 'Спецификация', termsTitle: 'Условия', contractor: 'Исполнитель',
     terms: ['Предложение является предварительным. Окончательная стоимость подтверждается после замера и проверки технического задания.', 'Срок действия предложения — 14 календарных дней.', 'Срок изготовления согласуется после замера и предоплаты.', 'Гарантия на конструкции — 2 года в соответствии с договором.', 'Доставка не входит в стоимость и рассчитывается отдельно.'],
     termInstallIn: 'Монтаж включён в стоимость; условия монтажа подтверждаются после замера.', termInstallOut: 'Монтаж не входит в стоимость и заказывается отдельно.'
   }
@@ -119,6 +133,7 @@ const swatches = { glass: { clear: '#d9eeec', graphite: '#4a5157', bronze: '#a57
       </label>
     </div>
     <div class="gz-views">
+      <button type="button" class="gz-nodes-btn" data-nodes-open>{T.nodesButton}</button>
       <button type="button" data-tab="3d" aria-pressed="true">{T.tab3d}</button>
       <button type="button" data-tab="drawing" aria-pressed="false">{T.tabDrawing}</button>
       <span class="gz-sep"></span>
@@ -126,6 +141,18 @@ const swatches = { glass: { clear: '#d9eeec', graphite: '#4a5157', bronze: '#a57
       <button type="button" data-dims aria-pressed="false">{T.dims}</button>
     </div>
     <p class="gz-hint">{T.hint}</p>
+  </div>
+
+
+  <div class="gz-nodes" data-nodes role="dialog" aria-modal="true" aria-label={T.nodesTitle} hidden>
+    <div class="gz-nodes__card">
+      <header><h2>{T.nodesTitle}</h2><button type="button" data-nodes-close aria-label={T.close}>✕</button></header>
+      <div class="gz-seg">{Object.entries(T.nodes).map(([key, name]) => <button type="button" data-node={key}>{name}</button>)}</div>
+      <div class="gz-nodes__view" data-nodes-canvas></div>
+      <button type="button" class="button button--mint" data-explode>{T.disassemble}</button>
+      <ol data-node-parts></ol>
+      <p class="gz-small">{T.nodesNote}</p>
+    </div>
   </div>
 
   <div class="gz-panel">
@@ -212,6 +239,16 @@ const swatches = { glass: { clear: '#d9eeec', graphite: '#4a5157', bronze: '#a57
       <span class="gz-label">{T.mood}</span>
       <div class="gz-seg">
         {Object.entries(T.moods).map(([k, v]) => <button type="button" data-set="mood" data-value={k}>{v}</button>)}
+      </div>
+      <div data-hardware>
+        <p class="gz-label">{T.hwTitle}</p>
+        {Object.entries(T.hwValues).map(([key, values]) => (
+          <div>
+            <span class="gz-label">{T.hw[key as keyof typeof T.hw]}</span>
+            <div class="gz-seg">{Object.entries(values).map(([value, name]) => <button type="button" data-set={key} data-value={value}>{name}</button>)}</div>
+          </div>
+        ))}
+        <p class="gz-small">{T.hwNote}</p>
       </div>
       <label class="gz-check"><input type="checkbox" data-install />{T.addInstall} <b data-install-price></b></label>
       <p class="gz-small">{T.optionsNote}</p>
@@ -363,6 +400,22 @@ const swatches = { glass: { clear: '#d9eeec', graphite: '#4a5157', bronze: '#a57
   .gz-radios{display:flex;flex-wrap:wrap;gap:18px}
   .gz-radios label{display:flex;gap:8px;align-items:center}
   .gz-form > button{justify-self:start;cursor:pointer}
+  .gz-nodes{position:fixed;inset:0;z-index:1500;overflow:auto;background:rgba(6,40,28,.62);padding:14px}
+  .gz-nodes[hidden]{display:none}
+  .gz-nodes__card{max-width:760px;margin:0 auto;background:#fff;border-radius:18px;padding:16px;display:grid;gap:10px}
+  .gz-nodes__card header{display:flex;justify-content:space-between;align-items:center;gap:10px}
+  .gz .gz-nodes__card h2{margin:0;font-size:20px;line-height:1.25;letter-spacing:0;color:#064b32}
+  .gz-nodes__card header button{border:0;background:#edf8f2;color:#064b32;border-radius:50%;width:38px;height:38px;cursor:pointer;font-size:16px}
+  .gz-nodes__view{height:min(52vh,460px);border-radius:14px;overflow:hidden;background:#f1f5f3}
+  .gz-nodes__view canvas{display:block;width:100%;height:100%;cursor:grab;touch-action:none}
+  .gz-nodes__card ol{margin:0;padding-left:22px;columns:2;font-size:13px}
+  .gz-nodes__card li::marker{font-weight:800;color:#07583a}
+  .gz-views .gz-nodes-btn{background:#7bc2a8;border-color:#7bc2a8;color:#062a1d;font-weight:800}
+  .gz-offer-nodes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  #gz-print figure.gz-offer-node{margin:0;border:1px solid #cfd8d4;border-radius:8px;overflow:hidden;break-inside:avoid}
+  #gz-print .gz-offer-node img{display:block;width:100%}
+  .gz-offer-node figcaption{padding:4px 10px;font-size:10px;line-height:1.35}
+  .gz-offer-node ol{margin:2px 0 0;padding-left:16px;columns:2}
   #gz-print{position:fixed;inset:0;z-index:2000;overflow:auto;background:#dfe4e1;color:#17201c;font-size:12px;line-height:1.45}
   .gz-offer-open{overflow:hidden}
   .gz-offer-tools{position:sticky;top:0;z-index:1;display:flex;gap:8px;justify-content:center;background:#fff;padding:10px;box-shadow:0 2px 12px rgba(0,0,0,.12)}

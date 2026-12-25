@@ -79,6 +79,8 @@ Open owner actions:
 3. After deploy: submit /sitemap/ and /ru/sitemap/ in Google Search Console (we do not touch GSC ourselves).
 
 ## Frameless glazing configurator (R-085)
+
+- [ ] Hardware prices (USD per piece) for `src/pricing/configs/glazing-hardware.json`: knob Ø45, bar handle, latch, key lock, short and long fixator, 25 mm overlap, second profile between sashes. Until then the site shows "price to be confirmed" and adds nothing.
 0. ATRIUM and MOMENTUM in the configurator: confirm size and sash limits and give tariffs (now price on request). Confirm the offer terms (14 days, 2 years warranty).
 1. Deployed 2026-12-25 with owner approval. Review it on a real phone and send remarks.
 2. Confirm tariffs for systems shown as "price on request": SLIDING MAX SLIM, TIARA TWIN, GILIOTINA MONO / TWIN.

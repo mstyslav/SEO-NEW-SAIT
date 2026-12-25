@@ -55,11 +55,11 @@ assert.deepEqual([own.productUah, own.installationUah, own.totalUah], [124040, 4
 // Short links: every system survives the round trip and the owner's example stays short.
 const { encode, decode } = await import('../src/scripts/glazing/link.js');
 for (const s of SYSTEMS) {
-  const saved = { shape: 'straight', env: 'interior', installation: true, height: 2400, glass: 'bronze', color: '9005', handle: 'bar', walls: { front: { system: s.id, width: 4321, sashes: 4, opening: 'center' } } };
+  const saved = { shape: 'straight', env: 'interior', installation: true, height: 2400, glass: 'bronze', color: '9005', handle: 'knob45', lock: 'key', stopper: 'long', overlap: '25', seal: 'two', jamb: 'none', walls: { front: { system: s.id, width: 4321, sashes: 4, opening: 'center' } } };
   assert.deepEqual(decode(encode(saved)), saved, `${s.id}: link`);
 }
 const gt = (width, sashes) => ({ system: 'giliotina-twin', width, sashes, opening: 'left' });
-assert.equal(encode({ shape: 'u', env: 'terrace', installation: true, height: 2500, glass: 'clear', color: '7016', handle: 'knob', walls: { front: gt(5000, 2), left: gt(3000, 1), right: gt(3000, 1) } }), 'um-2500-gt5000x2-gt3000x1-gt3000x1');
+assert.equal(encode({ shape: 'u', env: 'terrace', installation: true, height: 2500, glass: 'clear', color: '7016', handle: 'knob', lock: 'none', stopper: 'none', overlap: '13', seal: 'one', jamb: 'felt', walls: { front: gt(5000, 2), left: gt(3000, 1), right: gt(3000, 1) } }), 'um-2500-gt5000x2-gt3000x1-gt3000x1');
 for (const bad of ['', 'x', 'u-2500', 's-2500-zz1x1', 's-abc-sn5000x5']) assert.equal(decode(bad), null, `bad link ${bad}`);
 // Sliding layouts: 3 / 5 to one side, 6 / 10 from the centre, sash never wider than 1100 mm.
 for (const s of SYSTEMS.filter((s) => s.type === 'sliding')) {
@@ -85,4 +85,14 @@ assert.deepEqual(fold('momentum', 5000, 'left'), [5000, 'center', 6, 'center']);
 assert.deepEqual(fold('momentum', 3000, 'left', 9), [3000, 'left', 5, 'left,center,right']);
 for (const id of ['atrium', 'momentum']) assert.equal(price(normalize({ system: id }), { installation: true }, rates).totalUah, undefined, `${id}: on request`);
 assert.deepEqual(SYSTEMS.filter((s) => s.type === 'folding' && !s.unlisted).map((s) => s.id), ['momentum', 'atrium'], 'folding list');
+// Hardware: only priced options are added, the rest are listed as pending, quantities per rule.
+const { hardware } = await import('../src/scripts/glazing/model.js');
+const table = JSON.parse(fs.readFileSync('src/pricing/configs/glazing-hardware.json', 'utf8'));
+const slide = [{ type: 'sliding', opening: 'center', sashes: 6 }, { type: 'folding', opening: 'left', sashes: 8 }];
+assert.deepEqual(hardware(slide, { handle: 'knob', jamb: 'felt' }, table, 44.3), { items: [], pending: [], uah: 0 }, 'basic set adds nothing');
+assert.deepEqual(hardware(slide, { stopper: 'long', overlap: '25' }, table, 44.3).pending.map((p) => [p.option, p.count]), [['stopper', 6], ['overlap', 5]]);
+const priced = { stopper: { per: 'sash', usd: { none: 0, long: 10 } }, lock: { per: 'leading', usd: { none: 0, key: 25 } } };
+assert.equal(hardware(slide, { stopper: 'long', lock: 'key' }, priced, 44.3).uah, Math.round(6 * 10 * 44.3) + Math.round(2 * 25 * 44.3));
+const full = { shape: 'straight', height: 2500, installation: false, lock: 'key', stopper: 'none', walls: { front: wall('sliding-next', 5000) } };
+assert.equal(project(full, { ...rates, hardware: priced }).goodsUah, 124040 + Math.round(25 * 44.3));
 console.log('OK: glazing configurator (catalog limits, prices, layouts).');

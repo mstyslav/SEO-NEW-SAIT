@@ -167,6 +167,27 @@ export function price(config, { installation }, rates) {
 }
 
 /**
+ * Hardware chosen for the sliding walls. `table` is src/pricing/configs/glazing-hardware.json:
+ * options with a price are added, options without one are only listed as `pending`.
+ */
+export function hardware(walls, state, table, usdRateUah) {
+  const items = [];
+  const pending = [];
+  const sliding = walls.filter((w) => w.type === 'sliding');
+  for (const [option, { per, usd }] of Object.entries(table ?? {}).filter(([key]) => !key.startsWith('_'))) {
+    const value = state[option] ?? Object.keys(usd)[0];
+    if (!sliding.length || !(value in usd) || usd[value] === 0) continue;
+    const count = sliding.reduce((n, w) => {
+      const leading = w.opening === 'center' ? 2 : 1;
+      return n + { wall: 1, leading, sash: w.sashes, joint: w.sashes - 1 }[per];
+    }, 0);
+    if (usd[value] === null) pending.push({ option, value, count });
+    else items.push({ option, value, count, uah: Math.round(count * usd[value] * usdRateUah) });
+  }
+  return { items, pending, uah: items.reduce((sum, item) => sum + item.uah, 0) };
+}
+
+/**
  * Whole project: every wall of the shape, sharing one height (the lowest system limit wins).
  * `state.walls[id]` = { system, width, sashes, opening }.
  */
@@ -182,14 +203,18 @@ export function project(state, rates) {
   });
   const priced = walls.every((w) => w.price.priced);
   const sum = (key) => walls.reduce((total, w) => total + (w.price[key] ?? 0), 0);
+  const extras = hardware(walls, state, rates.hardware, rates.usdRateUah);
   return {
     height,
     walls,
     areaM2: sum('areaM2'),
     priced,
     productUah: sum('productUah'),
+    hardware: extras,
+    /** Construction with priced hardware: what the headline shows without installation. */
+    goodsUah: sum('productUah') + extras.uah,
     installationUah: sum('installationUah'),
     // With an unpriced wall this is only the calculated part, never the total.
-    totalUah: sum('totalUah')
+    totalUah: sum('totalUah') + extras.uah
   };
 }
