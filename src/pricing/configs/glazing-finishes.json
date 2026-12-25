@@ -1,6 +1,6 @@
 {
-  "_comment": "Surcharges in USD per m2 of the construction, over the base price (10 mm clear tempered glass, standard anodised profile). Source: the company CRM price lists, 2026-12-25: painted profile (RAL) 30 (owner 2026-12-25); glass matting 25; bronze / graphite 60 (the tinted glass surcharge of the shower calculator; the frameless list has none of its own). bySystem overrides the table for a system: in SLIDING SLIM and SMART the standard colour is silver anodised and anthracite costs extra (owner 2026-12-25); null = amount not given yet, shown as price to be confirmed.",
+  "_comment": "Surcharges in USD per m2 of the construction, over the base price (10 mm clear tempered glass, standard anodised profile). Source: the company CRM price lists, 2026-12-25: painted profile (RAL) 30 (owner 2026-12-25); glass matting 25; bronze / graphite 60 (the tinted glass surcharge of the shower calculator; the frameless list has none of its own). bySystem overrides the table for a system: in SLIDING SLIM and SMART the standard colour is silver anodised and anthracite costs extra, at the painting rate of 30 (owner 2026-12-25); null would show as price to be confirmed.",
   "glass": { "clear": 0, "graphite": 60, "bronze": 60, "satin": 25 },
   "color": { "7016": 0, "anodized": 0, "9005": 30, "9016": 30 },
-  "bySystem": { "sliding-slim": { "color": { "7016": null } }, "sliding-smart": { "color": { "7016": null } } }
+  "bySystem": { "sliding-slim": { "color": { "7016": 30 } }, "sliding-smart": { "color": { "7016": 30 } } }
 }

@@ -115,13 +115,12 @@ assert.equal(dressed('satin', 'anodized').goodsUah, 124040 + Math.round(12.5 * 2
 // Links sent when the fixator was chosen as short or long open with the set.
 for (const code of ['si-2500-sn5000x6c-y1', 'si-2500-sn5000x6c-y2']) assert.equal(decode(code).stopper, 'set');
 
-// SLIM and SMART: silver is the standard, anthracite costs extra (amount still to be given); elsewhere both are standard.
+// SLIM and SMART: silver is the standard, anthracite costs extra at the painting rate; elsewhere both are standard.
 const inSystem = (system, color) => project({ ...full, lock: 'none', glass: 'clear', color, walls: { front: wall(system, 5000) } }, { ...rates, finishes: finishTable });
 for (const system of ['sliding-slim', 'sliding-smart']) {
   assert.equal(standardColor([{ system }], finishTable), 'anodized');
-  assert.deepEqual(inSystem(system, '7016').hardware.pending.map((p) => [p.option, p.value]), [['color', '7016']], system);
-  assert.equal(inSystem(system, 'anodized').hardware.pending.length, 0, system);
-  assert.equal(inSystem(system, '7016').goodsUah, inSystem(system, 'anodized').goodsUah, 'no invented price');
+  assert.equal(inSystem(system, '7016').goodsUah - inSystem(system, 'anodized').goodsUah, Math.round(12.5 * 30 * 44.3), system);
+  assert.equal(inSystem(system, '7016').hardware.pending.length, 0, system);
 }
 assert.equal(standardColor([{ system: 'sliding-next' }], finishTable), '7016');
 assert.equal(inSystem('sliding-next', '7016').hardware.pending.length, 0);
