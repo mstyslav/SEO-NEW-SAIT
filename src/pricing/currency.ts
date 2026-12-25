@@ -10,6 +10,6 @@
  */
 
 /** UAH per 1 USD. */
-export const USD_UAH = 44.3;
+export const USD_UAH = 45.5;
 /** UAH per 1 EUR. */
 export const EUR_UAH = 50;

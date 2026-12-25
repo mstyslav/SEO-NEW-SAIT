@@ -18,10 +18,10 @@ const opening = framelessConfig.fields.find((f) => f.id === 'opening')!.options!
 const multiplier = (value: string) => opening.find((o) => o.value === value)!.multiplier;
 const rates = {
   productUsdM2: tariff.productUsdM2,
-  // Installation in this configurator (owner decision 2026-12-25): $70 per m² at 46 UAH/$.
-  // The construction keeps the site-wide tariff and rate.
+  // Installation in this configurator (owner decision 2026-12-25): $70 per m² at the site rate.
+  // The construction keeps the site-wide tariff.
   installationUsdM2: 70,
-  installationRateUah: 46,
+  installationRateUah: USD_UAH,
   usdRateUah: USD_UAH,
   hardware: hardwareTable,
   finishes: finishTable,
