@@ -27,7 +27,12 @@ const rates = {
   finishes: finishTable,
   multipliers: { folding: multiplier('folding'), sliding: multiplier('sliding') },
   // Systems with their own final m² price instead of tariff × multiplier (owner 2026-12-26).
-  systemUsdM2: { 'sliding-slim': 150, 'sliding-smart': 170 },
+  systemUsdM2: {
+    'sliding-slim': 170, 'sliding-smart': 200, 'sliding-max-slim': 350,
+    'tiara-max': 400, 'tiara-twin': 500, atrium: 550, momentum: 550, 'giliotina-mono': 600
+  },
+  // Added to ATRIUM when its height calls for 12 mm glass.
+  thickGlassUsdM2: 70,
   // Fixed glazing, per m² of the opening (owner 2026-12-25); installation is the same as elsewhere.
   fixedUsdM2: 130
 };
@@ -44,7 +49,7 @@ const T = {
     steps: ['Система', 'Розміри', 'Опції', 'Підсумок'], envs: { terrace: 'Тераса', interior: 'Інтер’єр' },
     shapes: { straight: 'Пряма', left: 'Г зліва', right: 'Г справа', u: 'П-форма', box: '4 стіни' },
     wallNames: { front: 'Фасад', left: 'Ліва стіна', right: 'Права стіна', back: 'Задня стіна' }, shapeLabel: 'Форма', wallLabel: 'Яку стіну налаштовуємо',
-    opening: 'Відкриття', openLeft: '← Вліво', openRight: 'Вправо →', frameLabel: 'Профіль рами', frameHint: 'Сторони вказані, якщо дивитися з вулиці.', frameWord: 'профіль', frameSides: { top: 'Верх', bottom: 'Низ', left: 'Зліва', right: 'Справа' }, back: 'До систем', fullscreen: 'На весь екран', offer: 'Отримати пропозицію', withInstall: 'з монтажем', noInstall: 'без монтажу', partial: 'Пораховано частину', mood: 'Освітлення', kit: 'комплект', whole: 'Усі стіни', fixedName: 'Глухе скління', paneCount: 'Кількість секцій',
+    opening: 'Відкриття', openLeft: '← Вліво', openRight: 'Вправо →', frameLabel: 'Профіль рами', frameHint: 'Сторони вказані, якщо дивитися з вулиці.', frameWord: 'профіль', atriumGlass: 'Від висоти 3200 мм ставимо скло 12 мм, вартість вища', frameSides: { top: 'Верх', bottom: 'Низ', left: 'Зліва', right: 'Справа' }, back: 'До систем', fullscreen: 'На весь екран', offer: 'Отримати пропозицію', withInstall: 'з монтажем', noInstall: 'без монтажу', partial: 'Пораховано частину', mood: 'Освітлення', kit: 'комплект', whole: 'Усі стіни', fixedName: 'Глухе скління', paneCount: 'Кількість секцій',
     system: 'Система', side: 'Куди відкривається', openings: { left: 'Ліворуч', center: 'Від центру', right: 'Праворуч' }, sideNote: 'Сторони вказані, якщо дивитися з вулиці.', included: 'так',
     width: 'Ширина, мм', height: 'Висота, мм', sashes: 'Кількість стулок', modules: 'Кількість модулів', sashWidth: 'Ширина стулки ≈',
     glass: 'Скло', glasses: { clear: 'Прозоре', graphite: 'Графіт', bronze: 'Бронза', satin: 'Сатин' },
@@ -102,7 +107,7 @@ const T = {
     steps: ['Система', 'Размеры', 'Опции', 'Итог'], envs: { terrace: 'Терраса', interior: 'Интерьер' },
     shapes: { straight: 'Прямая', left: 'Г слева', right: 'Г справа', u: 'П-форма', box: '4 стены' },
     wallNames: { front: 'Фасад', left: 'Левая стена', right: 'Правая стена', back: 'Задняя стена' }, shapeLabel: 'Форма', wallLabel: 'Какую стену настраиваем',
-    opening: 'Открытие', openLeft: '← Влево', openRight: 'Вправо →', frameLabel: 'Профиль рамы', frameHint: 'Стороны указаны, если смотреть с улицы.', frameWord: 'профиль', frameSides: { top: 'Верх', bottom: 'Низ', left: 'Слева', right: 'Справа' }, back: 'К системам', fullscreen: 'На весь экран', offer: 'Получить предложение', withInstall: 'с монтажом', noInstall: 'без монтажа', partial: 'Посчитана часть', mood: 'Освещение', kit: 'комплект', whole: 'Все стены', fixedName: 'Глухое остекление', paneCount: 'Количество секций',
+    opening: 'Открытие', openLeft: '← Влево', openRight: 'Вправо →', frameLabel: 'Профиль рамы', frameHint: 'Стороны указаны, если смотреть с улицы.', frameWord: 'профиль', atriumGlass: 'С высоты 3200 мм ставим стекло 12 мм, стоимость выше', frameSides: { top: 'Верх', bottom: 'Низ', left: 'Слева', right: 'Справа' }, back: 'К системам', fullscreen: 'На весь экран', offer: 'Получить предложение', withInstall: 'с монтажом', noInstall: 'без монтажа', partial: 'Посчитана часть', mood: 'Освещение', kit: 'комплект', whole: 'Все стены', fixedName: 'Глухое остекление', paneCount: 'Количество секций',
     system: 'Система', side: 'Куда открывается', openings: { left: 'Влево', center: 'От центра', right: 'Вправо' }, sideNote: 'Стороны указаны, если смотреть с улицы.', included: 'да',
     width: 'Ширина, мм', height: 'Высота, мм', sashes: 'Количество створок', modules: 'Количество модулей', sashWidth: 'Ширина створки ≈',
     glass: 'Стекло', glasses: { clear: 'Прозрачное', graphite: 'Графит', bronze: 'Бронза', satin: 'Сатин' },
@@ -257,7 +262,7 @@ const swatches = { glass: { clear: '#d9eeec', graphite: '#4a5157', bronze: '#a57
         <div class="gz-size">
           <label class="gz-label" for={`gz-${id}`}>{T[id]}</label>
           <input id={`gz-${id}`} type="number" inputmode="numeric" step="10" data-num={id} />
-          <input type="range" step="50" min={id === 'width' ? LIMITS.minWidth : LIMITS.minHeight} max={id === 'width' ? LIMITS.maxWidth : 3500} data-range={id} aria-label={T[id]} />
+          <input type="range" step="50" min={id === 'width' ? LIMITS.minWidth : LIMITS.minHeight} max={id === 'width' ? LIMITS.maxWidth : 4000} data-range={id} aria-label={T[id]} />
         </div>
       ))}
       <div data-count-block>

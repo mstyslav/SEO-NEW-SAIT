@@ -12,8 +12,8 @@
 const sys = (id, name, type, maxSash, maxHeight, glassMm, priced = true) =>
   ({ id, name, type, maxSash, maxHeight, glassMm, priced });
 
-// `unlisted`: not offered in the list (owner 2026-12-25: folding = MOMENTUM and ATRIUM only), still
-// opens from links of the system pages and from projects already shared.
+// `unlisted`: not offered in the list, still opens from links of the system pages and from projects
+// already shared. Folding offered: MOMENTUM, ATRIUM, and (priced by the owner 2026-12-26) TIARA MAX and TWIN.
 export const SYSTEMS = [
   sys('sliding-slim', 'SLIDING SLIM', 'sliding', 900, 3000, '10'),
   sys('sliding-smart', 'SLIDING SMART', 'sliding', 1200, 3000, '10'),
@@ -21,22 +21,22 @@ export const SYSTEMS = [
   sys('sliding-next', 'SLIDING NEXT', 'sliding', 1200, 3000, '10'),
   sys('sliding-next-flat', 'SLIDING NEXT FLAT', 'sliding', 1200, 3000, '10'),
   sys('sliding-next-all-glass', 'SLIDING NEXT ALL GLASS', 'sliding', 1200, 3000, '10'),
-  sys('sliding-max-slim', 'SLIDING MAX SLIM', 'sliding', 1300, 3000, '20', false),
-  { ...sys('tiara-max', 'TIARA MAX', 'folding', 650, 3000, '10'), unlisted: true },
+  sys('sliding-max-slim', 'SLIDING MAX SLIM', 'sliding', 1500, 3000, '20'),
+  sys('tiara-max', 'TIARA MAX', 'folding', 800, 3000, '10'),
   { ...sys('tiara-max-slim', 'TIARA MAX SLIM', 'folding', 650, 2700, '10'), unlisted: true },
   { ...sys('tiara-max-flat', 'TIARA MAX FLAT', 'folding', 650, 2700, '10'), unlisted: true },
   { ...sys('tiara-max-zero', 'TIARA MAX ZERO', 'folding', 650, 2700, '10'), unlisted: true },
   { ...sys('optima', 'OPTIMA', 'folding', 650, 2000, '8'), unlisted: true },
-  { ...sys('tiara-twin', 'TIARA TWIN', 'folding', 650, 2500, '28', false), unlisted: true },
+  sys('tiara-twin', 'TIARA TWIN', 'folding', 800, 3000, '28'),
   // Top-hung folding systems without a floor guide, limits from their technical catalogues:
   // MOMENTUM is a swing door plus hinged sashes with a half sash at the jamb (no more than 5.5 linked
   // sashes, 600-900 mm); ATRIUM is a swing door plus sashes that park one by one (door + 7 per side,
   // glass from 830 mm). No tariff, so the price is on request.
-  { ...sys('momentum', 'MOMENTUM', 'folding', 900, 3000, '10', false), layout: { min: 2, side: 6, center: 10, minWidth: 1500, minLeaf: 600, half: true } },
-  { ...sys('atrium', 'ATRIUM', 'folding', 1200, 3000, '10', false), layout: { min: 2, side: 8, center: 16, centerMin: 4, minWidth: 1700, minLeaf: 830 } },
+  { ...sys('momentum', 'MOMENTUM', 'folding', 900, 3000, '10'), layout: { min: 2, side: 6, center: 10, minWidth: 1500, minLeaf: 600, half: true } },
+  { ...sys('atrium', 'ATRIUM', 'folding', 1200, 4000, '10'), layout: { min: 2, side: 8, center: 16, centerMin: 4, minWidth: 1700, minLeaf: 830 } },
   // `lift`: where the moving sashes collect (site catalog): MONO and TWIN lower them into a glass
   // balustrade, TWIN TOP raises them and frees the passage.
-  { ...sys('giliotina-mono', 'GILIOTINA MONO', 'guillotine', 3000, 3000, '8', false), lift: 'down' },
+  { ...sys('giliotina-mono', 'GILIOTINA MONO', 'guillotine', 3000, 3000, '8'), lift: 'down' },
   { ...sys('giliotina-twin', 'GILIOTINA TWIN', 'guillotine', 4000, 3500, '22', false), lift: 'down' },
   { ...sys('giliotina-twin-top', 'GILIOTINA TWIN TOP', 'guillotine', 3500, 3500, '22', false), lift: 'up' },
   // THERMO is made both ways; BALCON has a tilting bottom sash and lowers the ones above it.
@@ -45,7 +45,7 @@ export const SYSTEMS = [
   { ...sys('giliotina-balcon', 'GILIOTINA BALCON', 'guillotine', 3500, 3000, '22', false), lift: 'down', tilt: true },
   // Not catalog systems: a fixed glazed wall (its own m² rate, rates.fixedUsdM2) and a wall left open.
   sys('fixed', '', 'fixed', 1000, 3000, '10'),
-  sys('none', '', 'none', 10000, 3500, '')
+  sys('none', '', 'none', 12000, 4000, '')
 ];
 
 export const TYPES = ['sliding', 'fixed', 'none', 'folding', 'guillotine'];
@@ -59,7 +59,7 @@ export const SHAPES = {
 };
 export const ENVIRONMENTS = ['terrace', 'interior'];
 export const OPENINGS = ['left', 'center', 'right'];
-export const LIMITS = { minWidth: 1000, maxWidth: 10000, minHeight: 1000 };
+export const LIMITS = { minWidth: 1000, maxWidth: 12000, minHeight: 1000 };
 /**
  * Frame of a fixed wall (owner 2026-12-25): every side takes a 20×20 or a 20×36 profile.
  * A wall keeps it as a number, one bit per side that is 20×36; the usual one has it on top only.
@@ -82,6 +82,11 @@ const SLIDING_SASHES = { side: [3, 5], center: [6, 10] };
 const SLIDING_MIN_LEAF = 600;
 const SLIDING_MAX_LEAF = 1200;
 const MAX_SASHES = 16;
+/** MAX SLIM sashes go up to 1500 mm (owner 2026-12-26); the other sliding systems up to 1200. */
+export const slidingLeaf = (system) => (system.id === 'sliding-max-slim' ? system.maxSash : Math.min(system.maxSash, SLIDING_MAX_LEAF));
+/** From this height ATRIUM takes 12 mm glass, at a higher m² price (owner 2026-12-26). */
+export const THICK_FROM = 3200;
+export const glassMmOf = (system, height) => (system.id === 'atrium' && height >= THICK_FROM ? '12' : system.glassMm);
 
 export const getSystem = (id) => SYSTEMS.find((s) => s.id === id) ?? SYSTEMS.find((s) => s.id === 'sliding-next');
 
@@ -135,7 +140,7 @@ export function normalize(input) {
   const notes = [];
   const rawW = toInt(input.width, 5000);
   const rawH = toInt(input.height, 2500);
-  const leaf = system.type === 'sliding' ? Math.min(system.maxSash, SLIDING_MAX_LEAF) : system.maxSash;
+  const leaf = system.type === 'sliding' ? slidingLeaf(system) : system.maxSash;
   const rules = system.layout;
   const width = rules
     ? clamp(rawW, rules.minWidth, Math.min(LIMITS.maxWidth, leaf * Math.max(rules.side + halvesOf(rules, 'left') / 2, rules.center + halvesOf(rules, 'center') / 2)))
@@ -226,7 +231,8 @@ export function price(config, { installation }, rates) {
   if (!system.priced) return { areaM2, priced: false };
   // Fixed glazing is priced by its own area rate (owner 2026-12-25).
   const usdM2 = system.type === 'fixed' ? rates.fixedUsdM2
-    : rates.systemUsdM2?.[system.id] ?? rates.productUsdM2 * rates.multipliers[system.type];
+    : (rates.systemUsdM2?.[system.id] ?? rates.productUsdM2 * rates.multipliers[system.type])
+      + (glassMmOf(system, config.height) !== system.glassMm ? rates.thickGlassUsdM2 ?? 0 : 0);
   const productUah = Math.round(areaM2 * usdM2 * rates.usdRateUah);
   const installationUah = installation ? Math.round(areaM2 * rates.installationUsdM2 * (rates.installationRateUah ?? rates.usdRateUah)) : 0;
   return { areaM2, priced: true, productUah, installationUah, totalUah: productUah + installationUah };

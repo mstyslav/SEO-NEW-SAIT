@@ -12,6 +12,9 @@ for (const s of SYSTEMS.filter((s) => !['fixed', 'none', 'momentum', 'atrium'].i
   assert.ok(start >= 0, `${s.id}: not in the catalog`);
   const specs = catalog.slice(start, catalog.indexOf('\n      }', catalog.indexOf('"specs"', start)));
   const spec = (label) => specs.match(new RegExp(`"${label}",\\s*"до ([\\d ]+) мм`))?.[1].replace(/\s/g, '');
+  // Owner 2026-12-26: MAX SLIM sashes to 1500; TIARA MAX and TIARA TWIN to 3000 high, 800 sashes.
+  const owner = { 'sliding-max-slim': [3000, 1500], 'tiara-max': [3000, 800], 'tiara-twin': [3000, 800] }[s.id];
+  if (owner) { assert.deepEqual([s.maxHeight, s.maxSash], owner, s.id); continue; }
   assert.equal(String(s.maxHeight), spec('Висота конструкції'), `${s.id}: max height`);
   // Owner 2026-12-25: sliding sashes up to 1200 mm; the NEXT pages of the catalog still say 1100.
   if (s.id.startsWith('sliding-next')) { assert.equal(s.maxSash, 1200, s.id); continue; }
@@ -26,7 +29,7 @@ const sliding = price(normalize({ system: 'sliding-next', width: 5000, height: 2
 assert.deepEqual([sliding.productUah, sliding.installationUah, sliding.totalUah], [124040, 38763, 162803]);
 const folding = price(normalize({ system: 'tiara-max', width: 5000, height: 2500 }), { installation: false }, rates);
 assert.deepEqual([folding.productUah, folding.installationUah, folding.totalUah], [110750, 0, 110750]);
-for (const id of ['sliding-max-slim', 'tiara-twin', 'giliotina-mono', 'giliotina-twin', 'giliotina-twin-top', 'giliotina-thermo', 'giliotina-thermo-top', 'giliotina-balcon']) {
+for (const id of ['giliotina-twin', 'giliotina-twin-top', 'giliotina-thermo', 'giliotina-thermo-top', 'giliotina-balcon']) {
   assert.equal(price(normalize({ system: id }), { installation: true }, rates).totalUah, undefined, `${id}: must be price on request`);
 }
 
@@ -35,7 +38,7 @@ for (const s of SYSTEMS.filter((s) => s.id !== 'none')) {
   for (const width of [0, 500, 1000, 3333, 5000, 7800, 10000, 99999]) {
     for (const opening of ['left', 'center', 'right']) {
       const c = normalize({ system: s.id, width, height: 9999, sashes: 99, opening });
-      assert.ok(c.width >= 1000 && c.width <= 10000 && c.height <= getSystem(s.id).maxHeight, s.id);
+      assert.ok(c.width >= 1000 && c.width <= 12000 && c.height <= getSystem(s.id).maxHeight, s.id);
       assert.ok(c.sashes >= 1 && c.sashes >= c.minSashes && c.sashes <= c.maxSashes, `${s.id} ${width} sashes ${c.sashes}`);
       // MOMENTUM counts its half sashes in the width.
       assert.ok(c.sashWidth <= s.maxSash + 0.5, `${s.id} ${width}: sash too wide`);
@@ -62,6 +65,13 @@ assert.deepEqual([own.productUah, own.installationUah, own.totalUah], [124040, 4
 // SLIDING SMART has its own m² price; its neighbours keep tariff × multiplier.
 const smart = (id) => price(normalize({ system: id, width: 5000, height: 2500 }), {}, { ...rates, usdRateUah: 45.5, systemUsdM2: { 'sliding-slim': 150, 'sliding-smart': 170 } }).productUah;
 assert.deepEqual([smart('sliding-slim'), smart('sliding-smart'), smart('sliding-next')], [85313, 96688, 127400]);
+// Owner 2026-12-26: 12 m openings; ATRIUM up to 4 m, from 3200 on 12 mm glass at +$70 per m².
+assert.equal(normalize({ system: 'sliding-next', width: 12000 }).width, 12000);
+assert.equal(normalize({ system: 'sliding-max-slim', width: 4500, sashes: 3, opening: 'left' }).sashWidth, 1500);
+const tall = (height) => price(normalize({ system: 'atrium', width: 4000, height }), {}, { ...rates, usdRateUah: 45.5, systemUsdM2: { atrium: 550 }, thickGlassUsdM2: 70 }).productUah;
+assert.deepEqual([tall(3150), tall(3200)], [315315, 361088]);
+assert.equal(normalize({ system: 'atrium', height: 4000 }).height, 4000);
+assert.equal(normalize({ system: 'momentum', height: 4000 }).height, 3000);
 // Short links: every system survives the round trip and the owner's example stays short.
 const { encode, decode } = await import('../src/scripts/glazing/link.js');
 for (const s of SYSTEMS) {
@@ -88,7 +98,7 @@ for (const s of SYSTEMS.filter((s) => s.type === 'sliding')) {
         const c = normalize({ system: s.id, width, sashes, opening });
         assert.ok((c.opening === 'center' ? [6, 10] : [3, 5]).includes(c.sashes), `${s.id} ${width} ${opening}: ${c.sashes}`);
         const leaf = c.width / c.sashes;
-        assert.ok(leaf >= 600 && leaf <= Math.min(1200, s.maxSash), `${s.id} ${width}: leaf ${leaf}`);
+        assert.ok(leaf >= 600 && leaf <= (s.id === 'sliding-max-slim' ? 1500 : Math.min(1200, s.maxSash)), `${s.id} ${width}: leaf ${leaf}`);
       }
     }
   }
@@ -98,7 +108,7 @@ assert.deepEqual([next(5000, 'left'), next(5000, 'center'), next(3000, 'right'),
   [['left', 5], ['center', 6], ['right', 3], ['left', 5], ['left', 3], ['center', 10]]);
 // A width with no layout moves to the nearest one that has: 1500 → three of 600; SLIM 2800 → three of 900.
 assert.deepEqual([normalize({ system: 'sliding-next', width: 1500 }).width, normalize({ system: 'sliding-slim', width: 2800 }).width], [1800, 2700]);
-// ATRIUM and MOMENTUM: price on request, their own parking limits.
+// ATRIUM and MOMENTUM: their own parking limits.
 const fold = (system, width, opening, sashes) => { const c = normalize({ system, width, opening, sashes }); return [c.width, c.opening, c.sashes, c.openings.join()]; };
 assert.deepEqual(fold('atrium', 5000, 'center'), [5000, 'center', 5, 'left,center,right']);
 assert.deepEqual(fold('atrium', 10000, 'right'), [10000, 'center', 10, 'center']);
@@ -116,8 +126,10 @@ assert.deepEqual(fold('momentum', 3000, 'left', 9), [3000, 'left', 4, 'left,cent
   const total = foldingLeaves({ system: 'momentum', width: 4500, sashes: 4, opening: 'left' }).reduce((sum, l) => sum + l.width, 0);
   assert.equal(Math.round(total), 4500);
 }
-for (const id of ['atrium', 'momentum']) assert.equal(price(normalize({ system: id }), { installation: true }, rates).totalUah, undefined, `${id}: on request`);
-assert.deepEqual(SYSTEMS.filter((s) => s.type === 'folding' && !s.unlisted).map((s) => s.id), ['momentum', 'atrium'], 'folding list');
+// Owner m² rates 2026-12-26, 5 × 2.5 m at 45.5.
+const own45 = { ...rates, usdRateUah: 45.5, systemUsdM2: { atrium: 550, momentum: 550 } };
+for (const id of ['atrium', 'momentum']) assert.equal(price(normalize({ system: id, width: 5000, height: 2500 }), {}, own45).productUah, 312813, id);
+assert.deepEqual(SYSTEMS.filter((s) => s.type === 'folding' && !s.unlisted).map((s) => s.id), ['tiara-max', 'tiara-twin', 'momentum', 'atrium'], 'folding list');
 // Hardware: only priced options are added, the rest are listed as pending, quantities per rule.
 const { hardware } = await import('../src/scripts/glazing/model.js');
 const table = JSON.parse(fs.readFileSync('src/pricing/configs/glazing-hardware.json', 'utf8'));
@@ -142,7 +154,7 @@ assert.equal(project(full, { ...rates, hardware: priced }).goodsUah, 124040 + Ma
 const finishTable = JSON.parse(fs.readFileSync('src/pricing/configs/glazing-finishes.json', 'utf8'));
 const dressed = (glass, color) => project({ ...full, lock: 'none', glass, color }, { ...rates, finishes: finishTable });
 assert.equal(dressed('clear', '7016').goodsUah, 124040, 'standard set adds nothing');
-assert.equal(dressed('bronze', '9005').goodsUah, 124040 + Math.round(12.5 * 60 * 44.3) + Math.round(12.5 * 30 * 44.3));
+assert.equal(dressed('bronze', '9005').goodsUah, 124040 + Math.round(12.5 * 60 * 44.3) + Math.round(12.5 * 25 * 44.3));
 assert.equal(dressed('satin', 'anodized').goodsUah, 124040 + Math.round(12.5 * 25 * 44.3));
 
 // Links sent when the fixator was chosen as short or long open with the set.
@@ -152,7 +164,7 @@ for (const code of ['si-2500-sn5000x6c-y1', 'si-2500-sn5000x6c-y2']) assert.equa
 const inSystem = (system, color) => project({ ...full, lock: 'none', glass: 'clear', color, walls: { front: wall(system, 5000) } }, { ...rates, finishes: finishTable });
 for (const system of ['sliding-slim', 'sliding-smart']) {
   assert.equal(standardColor([{ system }], finishTable), 'anodized');
-  assert.equal(inSystem(system, '7016').goodsUah - inSystem(system, 'anodized').goodsUah, Math.round(12.5 * 30 * 44.3), system);
+  assert.equal(inSystem(system, '7016').goodsUah - inSystem(system, 'anodized').goodsUah, Math.round(12.5 * 25 * 44.3), system);
   assert.equal(inSystem(system, '7016').hardware.pending.length, 0, system);
 }
 assert.equal(standardColor([{ system: 'sliding-next' }], finishTable), '7016');

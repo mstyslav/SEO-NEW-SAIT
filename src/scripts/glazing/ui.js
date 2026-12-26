@@ -1,5 +1,5 @@
 /** Wires the controls of GlazingConfigurator.astro to the model, the drawing and the 3D scene. */
-import { DEFAULT_FRAME, FRAME_SIDES, frameOf, lockFamily, lockOf, locksFor, usdOf, project, getSystem, SHAPES, ENVIRONMENTS, standardColor, isStandardColor } from './model.js';
+import { glassMmOf, slidingLeaf, DEFAULT_FRAME, FRAME_SIDES, frameOf, lockFamily, lockOf, locksFor, usdOf, project, getSystem, SHAPES, ENVIRONMENTS, standardColor, isStandardColor } from './model.js';
 import { glassSheet } from './glass.js';
 import { drawingSvg } from './drawing.js';
 import { encodeShort, decode, decodeShort } from './link.js';
@@ -193,7 +193,8 @@ function init(root) {
     $('[data-facts]').textContent = [
       `${T.height.split(',')[0]} ≤ ${system.maxHeight} ${T.sill}`,
       // Over 12 mm it is an insulated glass unit, not one pane.
-      system.glassMm ? `${Number(system.glassMm) > 12 ? T.unitGlass : T.glassMm}: ${system.glassMm} ${T.sill}` : '',
+      system.glassMm ? `${Number(system.glassMm) > 12 ? T.unitGlass : T.glassMm}: ${glassMmOf(system, result.height)} ${T.sill}` : '',
+      system.id === 'atrium' ? T.atriumGlass : '',
       w.tracks ? `${T.tracks}: ${w.tracks}` : '',
       system.lift ? T.lifts[system.lift] : '',
       w.type === 'folding' ? T.folds?.[`${w.system}${w.opening === 'center' ? 'Center' : ''}`] : '',
@@ -208,7 +209,7 @@ function init(root) {
     const why = $('[data-side-why]');
     why.hidden = w.type !== 'sliding' || w.openings.length === 3;
     if (!why.hidden) {
-      const leaf = Math.min(1200, system.maxSash);
+      const leaf = slidingLeaf(system);
       why.textContent = (w.openings.includes('left') ? T.noCenter : T.noSide)
         .replace('{system}', system.name).replace('{leaf}', leaf).replace('{max}', 5 * leaf);
     }
@@ -555,7 +556,7 @@ function init(root) {
     const row = (a, b) => `<tr><th>${a}</th><td>${b}</td></tr>`;
     const walls = result.walls.filter((w) => w.type !== 'none');
     const sliding = result.walls.some((w) => w.type === 'sliding');
-    const glassMm = [...new Set(walls.map((w) => Number(getSystem(w.system).glassMm)))];
+    const glassMm = [...new Set(walls.map((w) => Number(glassMmOf(getSystem(w.system), result.height))))];
     const filling = `${glassMm.map((mm) => (mm > 12 ? `${O.unit} ${mm} ${T.sill}` : `${O.toughened} ${mm} ${T.sill}`)).join(', ')}, ${T.glasses[state.glass].toLowerCase()}`;
     const extras = [
       `${T.handle}: ${handleText()}`,
