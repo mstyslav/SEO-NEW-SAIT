@@ -65,6 +65,10 @@ assert.deepEqual([own.productUah, own.installationUah, own.totalUah], [124040, 4
 // SLIDING SMART has its own m² price; its neighbours keep tariff × multiplier.
 const smart = (id) => price(normalize({ system: id, width: 5000, height: 2500 }), {}, { ...rates, usdRateUah: 45.5, systemUsdM2: { 'sliding-slim': 150, 'sliding-smart': 170 } }).productUah;
 assert.deepEqual([smart('sliding-slim'), smart('sliding-smart'), smart('sliding-next')], [85313, 96688, 127400]);
+// Owner 2026-12-26: guillotine installation $100 per m², the rest $70. 12.5 m² at 45.5.
+const mounted = { ...rates, usdRateUah: 45.5, installationRateUah: 45.5, installationUsdM2: 70, installationByTypeUsdM2: { guillotine: 100 }, systemUsdM2: { 'giliotina-mono': 600 } };
+const fitted = (system) => price(normalize({ system, width: 5000, height: 2500 }), { installation: true }, mounted).installationUah;
+assert.deepEqual([fitted('giliotina-mono'), fitted('sliding-next'), fitted('fixed')], [56875, 39813, 39813]);
 // Owner 2026-12-26: 12 m openings; ATRIUM up to 4 m, from 3200 on 12 mm glass at +$70 per m².
 assert.equal(normalize({ system: 'sliding-next', width: 12000 }).width, 12000);
 assert.equal(normalize({ system: 'sliding-max-slim', width: 4500, sashes: 3, opening: 'left' }).sashWidth, 1500);

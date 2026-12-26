@@ -22,6 +22,8 @@ const rates = {
   // price blocks: both read tariffs.json.
   installationUsdM2: tariff.installationUsdM2,
   installationRateUah: USD_UAH,
+  // Owner 2026-12-26: guillotines are installed at $100 per m², everything else at the rate above.
+  installationByTypeUsdM2: { guillotine: 100 },
   usdRateUah: USD_UAH,
   hardware: hardwareTable,
   finishes: finishTable,

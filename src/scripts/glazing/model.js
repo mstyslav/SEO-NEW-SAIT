@@ -234,7 +234,9 @@ export function price(config, { installation }, rates) {
     : (rates.systemUsdM2?.[system.id] ?? rates.productUsdM2 * rates.multipliers[system.type])
       + (glassMmOf(system, config.height) !== system.glassMm ? rates.thickGlassUsdM2 ?? 0 : 0);
   const productUah = Math.round(areaM2 * usdM2 * rates.usdRateUah);
-  const installationUah = installation ? Math.round(areaM2 * rates.installationUsdM2 * (rates.installationRateUah ?? rates.usdRateUah)) : 0;
+  // Guillotines are installed at their own m² rate (owner 2026-12-26).
+  const installUsdM2 = rates.installationByTypeUsdM2?.[system.type] ?? rates.installationUsdM2;
+  const installationUah = installation ? Math.round(areaM2 * installUsdM2 * (rates.installationRateUah ?? rates.usdRateUah)) : 0;
   return { areaM2, priced: true, productUah, installationUah, totalUah: productUah + installationUah };
 }
 
