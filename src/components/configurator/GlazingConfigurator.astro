@@ -388,13 +388,14 @@ const swatches = { glass: { clear: '#d9eeec', graphite: '#4a5157', bronze: '#a57
   .gz-float{position:absolute;top:12px;background:rgba(255,255,255,.95);color:#17201c;border:0;border-radius:999px;padding:9px 15px;font-size:13px;font-weight:700;text-decoration:none;box-shadow:0 4px 14px rgba(0,0,0,.16);cursor:pointer}
   .gz-back{left:12px}
   .gz-full-btn{right:12px;border-radius:12px;font-size:18px;line-height:1;padding:9px 12px}
-  .gz-slider{position:absolute;left:12px;right:12px;bottom:12px;margin:0 auto;max-width:460px;display:grid;gap:2px;background:rgba(255,255,255,.94);color:#064b32;border:1px solid #cfe9da;border-radius:14px;padding:10px 14px;font-size:14px;font-weight:700;box-shadow:0 6px 18px rgba(6,75,50,.18)}
-  .gz-slider label{display:flex;align-items:center;gap:12px}
+  .gz-slider{position:absolute;left:8px;right:8px;bottom:8px;margin:0 auto;max-width:520px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:14px;background:rgba(255,255,255,.88);color:#064b32;border:1px solid #cfe9da;border-radius:12px;padding:4px 12px 2px;font-size:12px;font-weight:700;box-shadow:0 4px 12px rgba(6,75,50,.16)}
+  /* Two short sliders side by side, so that the picture stays visible. */
+  .gz-slider label{display:grid;grid-template-columns:1fr auto;align-items:center;line-height:1.2}
+  .gz-slider label:has(+ label[hidden]){grid-column:1/-1}
   .gz-slider label[hidden],.gz-slider.is-still,.gz-slider[hidden]{display:none}
-  .gz-slider [data-open-name]{min-width:76px}
   .gz-frame-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px;font-size:13px;font-weight:600}
-  .gz-slider input{flex:1;min-width:0;accent-color:#07583a;height:26px}
-  .gz-slider output{min-width:42px;text-align:right}
+  .gz-slider input{grid-row:2;grid-column:1/-1;width:100%;min-width:0;accent-color:#07583a;height:24px;margin:0}
+  .gz-slider output{grid-row:1;grid-column:2;text-align:right}
   .gz-views{display:flex;gap:6px;margin-top:10px;overflow-x:auto;scrollbar-width:none}
   .gz-sep{flex:none;width:1px;background:#d5ddd9;margin:4px 2px}
   .gz-views button,.gz-seg button,.gz-stepper button{border:1px solid #d5ddd9;background:#fff;color:#17201c;border-radius:999px;padding:8px 14px;cursor:pointer;font-size:13px;font-weight:600;white-space:nowrap}
