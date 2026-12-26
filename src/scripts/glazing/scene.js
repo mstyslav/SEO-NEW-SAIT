@@ -1581,7 +1581,6 @@ export async function createScene(host, { onSashTap } = {}) {
   let down = null;
   renderer.domElement.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
   renderer.domElement.addEventListener('pointerup', (e) => {
-    if (down && photoOf() && Math.abs(e.clientX - down[0]) > 40) return setView('outside', false);
     if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
     const rect = renderer.domElement.getBoundingClientRect();
     pointer.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
