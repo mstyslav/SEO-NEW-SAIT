@@ -296,9 +296,37 @@ function init(root) {
     $('[data-field-config]').value = [...specLines(), sizes, `${T.printLink}: ${shareUrl()}`].join('; ');
     $('[data-field-price]').value = `${total} (${note})`;
 
-    if (!$('[data-drawing]').hidden) $('[data-drawing]').innerHTML = drawings();
     scene?.update({ ...state, walls: result.walls, fixatorLabels: state.stopper === 'none' ? [] : Object.values(T.fixTags) });
+    showMode();
     if (fromUser && (location.search || location.pathname !== base)) history.replaceState(null, '', base);
+  };
+
+  /*
+   * What the big picture shows: the visualisation (a render of a house with the walls in it), the 3D
+   * model that turns under the finger, or the drawing. The studio mood has no visualisation.
+   */
+  let mode = 'photo';
+  let view3d = 'outside';
+  const shownMode = () => (mode === 'photo' && state.mood === 'studio' ? '3d' : mode);
+  const showMode = () => {
+    const shown = shownMode();
+    const studio = state.mood === 'studio';
+    $$('[data-mode]').forEach((b) => {
+      b.setAttribute('aria-pressed', String(b.dataset.mode === shown));
+      if (b.dataset.mode === 'photo') b.hidden = studio;
+    });
+    scene?.setView(shown === '3d' ? (studio || view3d !== 'angle' ? view3d : 'outside') : 'angle', true, true);
+    // The angles to choose from belong to the 3D model; the perspective one is the visualisation itself.
+    $$('[data-view]').forEach((b) => {
+      b.hidden = shown !== '3d' || (b.dataset.view === 'angle' && !studio);
+      b.setAttribute('aria-pressed', String(b.dataset.view === view3d));
+    });
+    $('[data-dims]').hidden = shown !== '3d';
+    $('[data-drawing]').hidden = shown !== 'drawing';
+    $('[data-canvas]').style.visibility = shown === 'drawing' ? 'hidden' : 'visible';
+    $('[data-overlay]').hidden = shown === 'drawing';
+    $('.gz-hint').textContent = shown === '3d' ? T.hint3d : shown === 'drawing' ? T.hintDrawing : T.hint;
+    if (shown === 'drawing') $('[data-drawing]').innerHTML = drawings();
   };
 
   const showOpen = (next) => {
@@ -354,7 +382,7 @@ function init(root) {
       // Sliding sashes step through the allowed layouts, other types one by one.
       target.sashes = options ? options[options.indexOf(sashes) + Number(d.count)] ?? sashes : sashes + Number(d.count);
     }
-    else if (d.view) return scene?.setView(d.view);
+    else if (d.view) { view3d = d.view; return showMode(); }
     else if (d.full !== undefined) {
       const on = $('[data-viewport]').classList.toggle('gz-full');
       b.setAttribute('aria-pressed', String(on));
@@ -362,12 +390,9 @@ function init(root) {
     } else if (d.dims !== undefined) {
       state.dimensions = !state.dimensions;
       b.setAttribute('aria-pressed', String(state.dimensions));
-    } else if (d.tab) {
-      const drawing = d.tab === 'drawing';
-      $$('[data-tab]').forEach((t) => t.setAttribute('aria-pressed', String(t === b)));
-      $('[data-drawing]').hidden = !drawing;
-      $('[data-canvas]').style.visibility = drawing ? 'hidden' : 'visible';
-      $('[data-overlay]').hidden = drawing;
+    } else if (d.mode) {
+      mode = d.mode;
+      return showMode();
     } else return;
     render();
   });

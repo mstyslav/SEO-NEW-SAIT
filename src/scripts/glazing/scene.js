@@ -476,7 +476,7 @@ export async function createScene(host, { onSashTap } = {}) {
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     const narrow = camera.aspect < 1.2;
-    if (state && wasNarrow !== null && narrow !== wasNarrow) setView('angle', false);
+    if (state && wasNarrow !== null && narrow !== wasNarrow) setView(view, false);
     wasNarrow = narrow;
     invalidate();
   };
@@ -1549,8 +1549,9 @@ export async function createScene(host, { onSashTap } = {}) {
     return { position: views[name] ?? views.angle, target: t };
   };
 
-  const setView = (name, animate = true) => {
-    if (!state) return;
+  /** `keep`: leave the camera alone when this view is already on, so a turned model stays turned. */
+  const setView = (name, animate = true, keep = false) => {
+    if (!state || (keep && name === view)) return;
     view = name;
     const { position, target } = viewPosition(name);
     if (!animate) {
@@ -1639,9 +1640,10 @@ export async function createScene(host, { onSashTap } = {}) {
       buildConstruction(cfg);
       buildDimensions(cfg);
       if (first) resize();
-      const view = [cfg.env, cfg.shape, W, H, D].join(':');
-      if (view !== frameKey) setView('angle', false);
-      frameKey = view;
+      // New sizes are framed again in the view the visitor is in.
+      const frame = [cfg.env, cfg.shape, W, H, D].join(':');
+      if (frame !== frameKey) setView(view, false);
+      frameKey = frame;
       invalidate();
     },
     /** 0 = closed, 1 = fully open. `animate` false follows a slider directly. */

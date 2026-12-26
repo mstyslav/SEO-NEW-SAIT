@@ -42,10 +42,10 @@ const rates = {
 const T = {
   uk: {
     viewer: '3D-візуалізація вашого скління', loading: 'Завантаження 3D…', noGl: '3D недоступне на цьому пристрої. Креслення та розрахунок працюють.',
-    tab3d: '3D', tabDrawing: 'Креслення', open: 'Відкрити', close: 'Закрити', dims: 'Розміри',
+    tab3d: '3D-огляд', modePhoto: 'Візуалізація', hint3d: 'Крутіть модель пальцем або мишею, масштаб двома пальцями чи коліщатком. Торкніться скла ліворуч чи праворуч, щоб відкрити в той бік.', hintDrawing: 'Креслення з розмірами та напрямком відкривання.', tabDrawing: 'Креслення', open: 'Відкрити', close: 'Закрити', dims: 'Розміри',
     views: { angle: 'Перспектива', outside: 'Зовні', inside: 'Зсередини', side: 'Збоку', top: 'Зверху', detail: 'Деталь' },
     moods: { day: 'День', evening: 'Вечір', studio: 'Студія' },
-    hint: 'Щоб покрутити модель, натисніть «Зовні»: обертання пальцем або мишею, масштаб двома пальцями чи коліщатком. Торкніться скла ліворуч чи праворуч, щоб відкрити в той бік.',
+    hint: 'Торкніться скла ліворуч чи праворуч, щоб відкрити в той бік. Щоб покрутити конструкцію, перейдіть у «3D-огляд».',
     s1: 'Конструкція', s2: 'Розміри', s3: 'Комплектація', s4: 'Підсумок',
     types: { sliding: 'Розсувне', fixed: 'Глухе', none: 'Без скління', folding: 'Складне', guillotine: 'Гільйотинне' },
     steps: ['Система', 'Розміри', 'Опції', 'Підсумок'], envs: { terrace: 'Тераса', interior: 'Інтер’єр' },
@@ -100,10 +100,10 @@ const T = {
   },
   ru: {
     viewer: '3D-визуализация вашего остекления', loading: 'Загрузка 3D…', noGl: '3D недоступно на этом устройстве. Чертёж и расчёт работают.',
-    tab3d: '3D', tabDrawing: 'Чертёж', open: 'Открыть', close: 'Закрыть', dims: 'Размеры',
+    tab3d: '3D-обзор', modePhoto: 'Визуализация', hint3d: 'Вращайте модель пальцем или мышью, масштаб двумя пальцами или колёсиком. Коснитесь стекла слева или справа, чтобы открыть в ту сторону.', hintDrawing: 'Чертёж с размерами и направлением открывания.', tabDrawing: 'Чертёж', open: 'Открыть', close: 'Закрыть', dims: 'Размеры',
     views: { angle: 'Перспектива', outside: 'Снаружи', inside: 'Изнутри', side: 'Сбоку', top: 'Сверху', detail: 'Деталь' },
     moods: { day: 'День', evening: 'Вечер', studio: 'Студия' },
-    hint: 'Чтобы покрутить модель, нажмите «Снаружи»: вращение пальцем или мышью, масштаб двумя пальцами или колёсиком. Коснитесь стекла слева или справа, чтобы открыть в ту сторону.',
+    hint: 'Коснитесь стекла слева или справа, чтобы открыть в ту сторону. Чтобы покрутить конструкцию, перейдите в «3D-обзор».',
     s1: 'Конструкция', s2: 'Размеры', s3: 'Комплектация', s4: 'Итог',
     types: { sliding: 'Раздвижное', fixed: 'Глухое', none: 'Без остекления', folding: 'Складное', guillotine: 'Гильотинное' },
     steps: ['Система', 'Размеры', 'Опции', 'Итог'], envs: { terrace: 'Терраса', interior: 'Интерьер' },
@@ -173,13 +173,15 @@ const swatches = { glass: { clear: '#d9eeec', graphite: '#4a5157', bronze: '#a57
         <span data-open-name="right">0%</span>
       </div>
     </div>
+    <div class="gz-modes" role="group">
+      <button type="button" data-mode="photo" aria-pressed="true">{T.modePhoto}</button>
+      <button type="button" data-mode="3d" aria-pressed="false">{T.tab3d}</button>
+      <button type="button" data-mode="drawing" aria-pressed="false">{T.tabDrawing}</button>
+    </div>
     <div class="gz-views">
       <button type="button" class="gz-nodes-btn" data-nodes-open>{T.nodesButton}</button>
-      <button type="button" data-tab="3d" aria-pressed="true">{T.tab3d}</button>
-      <button type="button" data-tab="drawing" aria-pressed="false">{T.tabDrawing}</button>
-      <span class="gz-sep"></span>
-      {Object.entries(T.views).map(([k, v]) => <button type="button" data-view={k}>{v}</button>)}
-      <button type="button" data-dims aria-pressed="false">{T.dims}</button>
+      {Object.entries(T.views).map(([k, v]) => <button type="button" data-view={k} aria-pressed="false" hidden>{v}</button>)}
+      <button type="button" data-dims aria-pressed="false" hidden>{T.dims}</button>
     </div>
     <p class="gz-hint">{T.hint}</p>
   </div>
@@ -400,6 +402,11 @@ const swatches = { glass: { clear: '#d9eeec', graphite: '#4a5157', bronze: '#a57
   .gz-slider input::-moz-range-track{height:6px;border-radius:3px;background:linear-gradient(90deg,#d5ddd9 var(--from),#07583a var(--from),#07583a var(--to),#d5ddd9 var(--to))}
   .gz-slider input::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#07583a;border:3px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.35)}
   .gz-frame-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px;font-size:13px;font-weight:600}
+  .gz-modes{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;margin-top:10px;padding:4px;border:1px solid #d5ddd9;border-radius:999px;background:#fff}
+  .gz-modes button{border:0;border-radius:999px;background:none;color:#17201c;padding:9px 4px;font-size:13px;font-weight:700;white-space:nowrap;cursor:pointer}
+  .gz-modes button[aria-pressed="true"]{background:#07583a;color:#fff}
+  .gz-modes button[hidden]{display:none}
+  .gz-views:not(:has(button:not([hidden]))){display:none}
   .gz-views{display:flex;gap:6px;margin-top:10px;overflow-x:auto;scrollbar-width:none}
   .gz-sep{flex:none;width:1px;background:#d5ddd9;margin:4px 2px}
   .gz-views button,.gz-seg button,.gz-stepper button{border:1px solid #d5ddd9;background:#fff;color:#17201c;border-radius:999px;padding:8px 14px;cursor:pointer;font-size:13px;font-weight:600;white-space:nowrap}
