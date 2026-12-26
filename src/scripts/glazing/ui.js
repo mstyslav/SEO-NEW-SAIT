@@ -665,7 +665,7 @@ function init(root) {
     sheet.appendChild(guard);
     // Safari (every browser on iPhone) prints with margins of its own whatever @page says, and a full
     // A4 sheet then spills its foot onto a blank page.
-    if (/AppleWebKit/.test(navigator.userAgent) && !/Chrome\/|Android/.test(navigator.userAgent)) sheet.classList.add('gz-own-margins');
+    if (/iP(hone|ad|od)/.test(navigator.userAgent) || (/AppleWebKit/.test(navigator.userAgent) && !/Chrome\/|Android/.test(navigator.userAgent))) sheet.classList.add('gz-own-margins');
     document.body.appendChild(sheet);
     document.body.classList.add('gz-offer-open');
     const ready = () => Promise.all([...sheet.querySelectorAll('img')].map((img) => img.decode().catch(() => {})));
