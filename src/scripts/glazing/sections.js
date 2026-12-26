@@ -46,11 +46,14 @@ export const SLIDING = {
   track: { pitch: 21, track: 30, base: 10, gap: 23, rail: SMART_RAIL, top: 'frame', frame: 47, topRail: SMART_TOP, side: 36, glass: 10, joint: 'seal', head: 'connectors' },
   maxSlim: { pitch: 30, track: 15, base: 7, gap: 9, rail: MAX_RAIL, top: 'frame', frame: 42, topRail: MAX_RAIL, side: 33, glass: 20, joint: 'alu', head: 'screws', stile: { end: 70, meet: 34 } }
 };
+// MAX TRACK: no low threshold, the frame profile B1508205 (123 × 42) lies on the floor as well;
+// the glass is 20 mm lower than in MAX SLIM.
+SLIDING.maxTrack = { ...SLIDING.maxSlim, track: 42, base: 10, gap: 29 };
 
 const SLIDING_OF = {
   'sliding-slim': SLIDING.slim, 'sliding-smart': SLIDING.smart, 'sliding-track': SLIDING.track,
   'sliding-next': SLIDING.next, 'sliding-next-flat': SLIDING.nextFlat, 'sliding-next-all-glass': SLIDING.nextAllGlass,
-  'sliding-max-slim': SLIDING.maxSlim
+  'sliding-max-slim': SLIDING.maxSlim, 'sliding-max-track': SLIDING.maxTrack
 };
 export const slidingOf = (system) => SLIDING_OF[system] ?? SLIDING.next;
 

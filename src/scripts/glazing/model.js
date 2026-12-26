@@ -22,6 +22,7 @@ export const SYSTEMS = [
   sys('sliding-next-flat', 'SLIDING NEXT FLAT', 'sliding', 1200, 3000, '10'),
   sys('sliding-next-all-glass', 'SLIDING NEXT ALL GLASS', 'sliding', 1200, 3000, '10'),
   sys('sliding-max-slim', 'SLIDING MAX SLIM', 'sliding', 1500, 3000, '20'),
+  sys('sliding-max-track', 'SLIDING MAX TRACK', 'sliding', 1500, 3000, '20'),
   sys('tiara-max', 'TIARA MAX', 'folding', 800, 3000, '10'),
   { ...sys('tiara-max-slim', 'TIARA MAX SLIM', 'folding', 650, 2700, '10'), unlisted: true },
   { ...sys('tiara-max-flat', 'TIARA MAX FLAT', 'folding', 650, 2700, '10'), unlisted: true },
@@ -82,8 +83,10 @@ const SLIDING_SASHES = { side: [3, 5], center: [6, 10] };
 const SLIDING_MIN_LEAF = 600;
 const SLIDING_MAX_LEAF = 1200;
 const MAX_SASHES = 16;
-/** MAX SLIM sashes go up to 1500 mm (owner 2026-12-26); the other sliding systems up to 1200. */
-export const slidingLeaf = (system) => (system.id === 'sliding-max-slim' ? system.maxSash : Math.min(system.maxSash, SLIDING_MAX_LEAF));
+/** The two MAX systems: framed sashes with a glass unit; MAX TRACK differs by its 42 mm threshold. */
+export const isMax = (id = '') => id.startsWith('sliding-max');
+/** MAX sashes go up to 1500 mm (owner 2026-12-26); the other sliding systems up to 1200. */
+export const slidingLeaf = (system) => (isMax(system.id) ? system.maxSash : Math.min(system.maxSash, SLIDING_MAX_LEAF));
 /** From this height ATRIUM takes 12 mm glass, at a higher m² price (owner 2026-12-26). */
 export const THICK_FROM = 3200;
 export const glassMmOf = (system, height) => (system.id === 'atrium' && height >= THICK_FROM ? '12' : system.glassMm);
@@ -247,9 +250,9 @@ export function price(config, { installation }, rates) {
  *     glass = glass lock 5023N (centre opening only);
  *   next: smart = smart lock B05484 / B05485, key = end sash lock B05489, espag = espagnolette
  *     B05490, latch = active latch B05493, glass = 5023N (centre only);
- *   max (MAX SLIM): latch = handle lock B8501449 / B8501451, apecs = 5100A, kale = 5100K.
+ *   max (MAX SLIM, MAX TRACK): latch = handle lock B8501449 / B8501451, apecs = 5100A, kale = 5100K.
  */
-export const lockFamily = (system = '') => (system === 'sliding-max-slim' ? 'max' : system.startsWith('sliding-next') ? 'next' : 'slim');
+export const lockFamily = (system = '') => (isMax(system) ? 'max' : system.startsWith('sliding-next') ? 'next' : 'slim');
 export function locksFor(system, opening) {
   const center = opening === 'center';
   const family = lockFamily(system);
@@ -274,15 +277,15 @@ export function hardware(walls, state, table, usdRateUah) {
   for (const [option, { per, usd }] of Object.entries(table ?? {}).filter(([key]) => !key.startsWith('_'))) {
     const chosen = state[option] ?? Object.keys(usd)[0];
     if (!sliding.length || !(chosen in usd) || usd[chosen] === 0) continue;
-    // Locks differ between systems and MAX SLIM takes no handle on the glass.
+    // Locks differ between systems and MAX takes no handle on the glass.
     const groups = new Map();
     for (const w of sliding) {
       const family = option === 'lock' ? lockFamily(w.system) : undefined;
       if (option === 'lock' && lockOf(w, chosen) === 'none') continue;
-      // MAX SLIM sashes are framed: no handle on the glass, no overlap or seals to choose.
-      if (['handle', 'overlap', 'seal', 'jamb'].includes(option) && w.system === 'sliding-max-slim') continue;
+      // MAX sashes are framed: no handle on the glass, no overlap or seals to choose.
+      if (['handle', 'overlap', 'seal', 'jamb'].includes(option) && isMax(w.system)) continue;
       const leading = w.opening === 'center' ? 2 : 1;
-      // A smart or glass lock and a MAX SLIM lock are one set per opening.
+      // A smart or glass lock and a MAX lock are one set per opening.
       // A sliding wall is moved from either end: a handle on both end sashes, and on the two that meet.
       const end = w.opening === 'center' ? 4 : 2;
       const kit = option === 'lock' && (family !== 'slim' || chosen === 'glass') ? 1 : { wall: 1, side: 2, leading, end, sash: w.sashes, joint: w.sashes - 1 }[per];

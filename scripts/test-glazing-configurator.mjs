@@ -13,7 +13,7 @@ for (const s of SYSTEMS.filter((s) => !['fixed', 'none', 'momentum', 'atrium'].i
   const specs = catalog.slice(start, catalog.indexOf('\n      }', catalog.indexOf('"specs"', start)));
   const spec = (label) => specs.match(new RegExp(`"${label}",\\s*"до ([\\d ]+) мм`))?.[1].replace(/\s/g, '');
   // Owner 2026-12-26: MAX SLIM sashes to 1500; TIARA MAX and TIARA TWIN to 3000 high, 800 sashes.
-  const owner = { 'sliding-max-slim': [3000, 1500], 'tiara-max': [3000, 800], 'tiara-twin': [3000, 800] }[s.id];
+  const owner = { 'sliding-max-slim': [3000, 1500], 'sliding-max-track': [3000, 1500], 'tiara-max': [3000, 800], 'tiara-twin': [3000, 800] }[s.id];
   if (owner) { assert.deepEqual([s.maxHeight, s.maxSash], owner, s.id); continue; }
   assert.equal(String(s.maxHeight), spec('Висота конструкції'), `${s.id}: max height`);
   // Owner 2026-12-25: sliding sashes up to 1200 mm; the NEXT pages of the catalog still say 1100.
@@ -102,7 +102,7 @@ for (const s of SYSTEMS.filter((s) => s.type === 'sliding')) {
         const c = normalize({ system: s.id, width, sashes, opening });
         assert.ok((c.opening === 'center' ? [6, 10] : [3, 5]).includes(c.sashes), `${s.id} ${width} ${opening}: ${c.sashes}`);
         const leaf = c.width / c.sashes;
-        assert.ok(leaf >= 600 && leaf <= (s.id === 'sliding-max-slim' ? 1500 : Math.min(1200, s.maxSash)), `${s.id} ${width}: leaf ${leaf}`);
+        assert.ok(leaf >= 600 && leaf <= (s.id.startsWith('sliding-max') ? 1500 : Math.min(1200, s.maxSash)), `${s.id} ${width}: leaf ${leaf}`);
       }
     }
   }
@@ -146,6 +146,9 @@ assert.deepEqual(['latch', 'key'].map((l) => lockUsd('sliding-slim', l)), [20, 6
 assert.equal(lockUsd('sliding-slim', 'key', 'center'), 120, 'two pieces when opening from the centre');
 assert.deepEqual([['glass', 'center'], ['smart'], ['key'], ['espag'], ['latch']].map(([l, o]) => lockUsd('sliding-next', l, o)), [60, 50, 100, 100, 50]);
 assert.deepEqual(['latch', 'apecs', 'kale'].map((l) => lockUsd('sliding-max-slim', l)), [50, 100, 100]);
+// MAX TRACK: MAX SLIM's locks, glass 20 mm lower behind the 42 mm threshold.
+assert.deepEqual(['latch', 'apecs', 'kale'].map((l) => lockUsd('sliding-max-track', l)), [50, 100, 100]);
+assert.equal(decodeShort(encodeShort({ ...decode('s-2500-sn5000x5'), walls: { front: { system: 'sliding-max-track', width: 5000, sashes: 5, opening: 'left' } } })).walls.front.system, 'sliding-max-track');
 // Owner prices 2026-12-25: fixators are a set per opening (one short, one long, $25 each); second profile $30 per joint.
 const fixed = hardware(slide, { stopper: 'set', seal: 'two' }, table, 44.3);
 assert.deepEqual(fixed.items.map((i) => [i.option, i.count, i.uah]), [['stopper', 1, 2215], ['seal', 5, 6645]]);

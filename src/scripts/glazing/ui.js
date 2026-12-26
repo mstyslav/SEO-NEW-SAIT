@@ -1,5 +1,5 @@
 /** Wires the controls of GlazingConfigurator.astro to the model, the drawing and the 3D scene. */
-import { glassMmOf, slidingLeaf, DEFAULT_FRAME, FRAME_SIDES, frameOf, lockFamily, lockOf, locksFor, usdOf, project, getSystem, SHAPES, ENVIRONMENTS, standardColor, isStandardColor } from './model.js';
+import { glassMmOf, isMax, slidingLeaf, DEFAULT_FRAME, FRAME_SIDES, frameOf, lockFamily, lockOf, locksFor, usdOf, project, getSystem, SHAPES, ENVIRONMENTS, standardColor, isStandardColor } from './model.js';
 import { glassSheet } from './glass.js';
 import { drawingSvg } from './drawing.js';
 import { encodeShort, decode, decodeShort } from './link.js';
@@ -132,14 +132,14 @@ function init(root) {
   const lockName = (family, value) => T.locks[family][value][0];
   /** Between the sashes: the catalogue profiles of the family (SLIM, SMART, TRACK or NEXT). */
   const sealNames = () => T.seals[lockFamily(lockWall().system) === 'next' ? 'next' : 'slim'];
-  const framedOnly = () => result.walls.every((w) => w.type !== 'sliding' || w.system === 'sliding-max-slim');
+  const framedOnly = () => result.walls.every((w) => w.type !== 'sliding' || isMax(w.system));
   const offered = (key) => !(framedOnly() && ['overlap', 'seal', 'jamb'].includes(key));
   const optionText = (key) => {
     if (key === 'lock') return lockName(lockFamily(lockWall().system), lockOf(lockWall(), state.lock));
     return key === 'seal' ? sealNames()[state.seal] : T.hwValues[key][state[key]];
   };
-  /** MAX SLIM takes no handle on the glass: its handle is in the sash profile. */
-  const flushOnly = () => result.walls.some((w) => w.type === 'sliding') && result.walls.every((w) => w.type !== 'folding' && (w.type !== 'sliding' || w.system === 'sliding-max-slim'));
+  /** MAX takes no handle on the glass: its handle is in the sash profile. */
+  const flushOnly = () => result.walls.some((w) => w.type === 'sliding') && result.walls.every((w) => w.type !== 'folding' && (w.type !== 'sliding' || isMax(w.system)));
   const handleText = () => (flushOnly() ? T.flushHandle : T.handles[state.handle]);
 
   const hardwareName = (item) => (item.area
@@ -636,7 +636,7 @@ function init(root) {
         ${signature(O.approve)}
       `, 'is-scheme')}
       ${joints ? page(`
-        <h2>${O.fittings}</h2><div class="gz-offer-products">${products}</div>
+        ${products ? `<h2>${O.fittings}</h2><div class="gz-offer-products">${products}</div>` : ''}
         <h2>${T.nodesTitle}</h2><div class="gz-offer-nodes">${joints}</div><p class="gz-offer-small">${T.nodesNote}</p>
       `) : ''}
       ${page(`

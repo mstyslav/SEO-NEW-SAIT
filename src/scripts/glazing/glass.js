@@ -4,7 +4,7 @@
  * Sizes in mm. Where a catalogue gives no formula (NEXT family, guillotines) nothing is calculated:
  * the maker's cutting programme does it, and the sheet says so.
  */
-import { lockOf } from './model.js';
+import { isMax, lockOf } from './model.js';
 
 /** Heights are all measured to the centre from the base; 1100 is the catalogues' standard. */
 const LEVEL = 1100;
@@ -19,7 +19,8 @@ const SLIDING = {
   'sliding-next': { base: 72 },
   'sliding-next-flat': { base: 59 },
   'sliding-next-all-glass': { base: 72 },
-  'sliding-max-slim': { height: 200, unit: true }
+  'sliding-max-slim': { height: 200, unit: true },
+  'sliding-max-track': { height: 220, unit: true }
 };
 
 const hole = (d, fromEdge, fromBottom) => ({ d, x: fromEdge, y: fromBottom });
@@ -38,7 +39,7 @@ const slidingSheet = (wall, height, options) => {
   const center = wall.opening === 'center';
   const overlap = Number(options.overlap) || 13;
   let width = null;
-  if (wall.system === 'sliding-max-slim') {
+  if (isMax(wall.system)) {
     width = (wall.width - 88 * 2 - (center ? 90 : 0)) / n;
   } else if (data.height) {
     const side = options.jamb === 'none' ? 24 : 31;
@@ -73,7 +74,7 @@ const slidingSheet = (wall, height, options) => {
   if (width === null) notes.push('programme');
   if (data.unit) notes.push('unit');
   else notes.push('tempered');
-  if (wall.system === 'sliding-max-slim') notes.push('noHoles');
+  if (isMax(wall.system)) notes.push('noHoles');
   return { panes, notes };
 };
 
