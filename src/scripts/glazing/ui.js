@@ -7,6 +7,38 @@ import { encodeShort, decode, decodeShort } from './link.js';
 const root = document.querySelector('[data-gz]');
 if (root) init(root);
 
+/**
+ * Keeps the phone price bar on the bottom edge of the screen. iOS can leave a fixed bar hanging
+ * in the middle of the page after the keyboard has closed, so the bar is measured and moved down.
+ */
+function keepBarAtBottom(bar) {
+  const view = window.visualViewport;
+  if (!view) return;
+  let shift = 0;
+  let queued = false;
+  const place = () => {
+    queued = false;
+    let gap = 0;
+    if (getComputedStyle(bar).position === 'fixed' && bar.offsetHeight && view.scale < 1.01) {
+      gap = Math.max(0, Math.round(view.offsetTop + view.height - (bar.getBoundingClientRect().bottom - shift)));
+    }
+    if (gap === shift) return;
+    shift = gap;
+    bar.style.transform = gap ? `translateY(${gap}px)` : '';
+  };
+  const queue = () => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(place);
+  };
+  for (const type of ['resize', 'scroll']) view.addEventListener(type, queue);
+  for (const type of ['resize', 'scroll', 'touchend']) addEventListener(type, queue, { passive: true });
+  // While something is being typed the bar would sit on the keyboard and cover the field.
+  const typing = (field) => field?.matches?.('input:not([type="range"],[type="checkbox"],[type="radio"]),textarea');
+  addEventListener('focusin', (e) => { bar.classList.toggle('is-typing', !!typing(e.target)); queue(); });
+  addEventListener('focusout', () => { bar.classList.remove('is-typing'); setTimeout(queue, 350); });
+}
+
 function init(root) {
   const T = JSON.parse(root.dataset.t);
   const rates = JSON.parse(root.dataset.rates);
@@ -352,6 +384,7 @@ function init(root) {
 
   // The fixed price bar (phones) steps aside once the request form is on screen.
   new IntersectionObserver(([entry]) => $('[data-bar]').classList.toggle('is-away', entry.isIntersecting)).observe(document.getElementById('gz-request'));
+  keepBarAtBottom($('[data-bar]'));
 
   const status = (html) => {
     $('[data-status]').hidden = false;

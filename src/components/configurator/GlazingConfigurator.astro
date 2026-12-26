@@ -50,7 +50,7 @@ const T = {
     handle: 'Ручка', handles: { knob: 'Кнопка-кільце Ø32', knobSolid: 'Кнопка суцільна Ø32', knob45: 'Кнопка-кільце Ø45', disc: 'Диск нерж. сталь Ø45', bar: 'Скоба 450 мм', bar600: 'Скоба 600 мм', none: 'Без ручки' },
     optionsNote: 'Тонування, колір і фурнітура уточнюються менеджером і можуть змінити вартість.',
     install: 'Монтаж', yes: 'Додати монтаж',
-    area: 'Площа', product: 'Конструкція', installation: 'Монтаж', total: 'Вартість', excluded: 'без монтажу та доставки', notIncluded: 'не входить у ціну', extraTitle: 'Окремо, не входить у вартість', installationExtra: 'Монтаж (орієнтовно)', addInstall: 'Додати монтаж', withExtra: 'з монтажем, без доставки', delivery: 'Доставка', separately: 'розраховується окремо', viewOffer: 'Переглянути КП', offerShort: 'КП', close: 'Закрити', request: 'За запитом', none: 'Не вибрано',
+    area: 'Площа', product: 'Конструкція', installation: 'Монтаж', total: 'Вартість', excluded: 'без монтажу та доставки', notIncluded: 'не входить у ціну', extraTitle: 'Окремо, не входить у вартість', installationExtra: 'Монтаж (орієнтовно)', addInstall: 'Додати монтаж', withExtra: 'з монтажем, без доставки', delivery: 'Доставка', separately: 'розраховується окремо', viewOffer: 'Переглянути КП', offerShort: 'Комерційна', close: 'Закрити', request: 'За запитом', none: 'Не вибрано',
     requestNote: 'Для цієї системи вартість рахує інженер після уточнення розмірів. Надішліть заявку — відповімо з пропозицією.',
     disclaimer: 'Попередній розрахунок не є офертою. Фінальна вартість підтверджується після заміру та перевірки технічного завдання. Доставка рахується окремо.',
     pdf: 'Зберегти PDF', pdfBusy: 'Готуємо…', share: 'Копіювати посилання', shared: 'Посилання скопійовано', add: 'Додати в проєкт', added: 'Додано в проєкт.', openCart: 'Відкрити',
@@ -108,7 +108,7 @@ const T = {
     handle: 'Ручка', handles: { knob: 'Кнопка-кольцо Ø32', knobSolid: 'Кнопка сплошная Ø32', knob45: 'Кнопка-кольцо Ø45', disc: 'Диск нерж. сталь Ø45', bar: 'Скоба 450 мм', bar600: 'Скоба 600 мм', none: 'Без ручки' },
     optionsNote: 'Тонировка, цвет и фурнитура уточняются менеджером и могут изменить стоимость.',
     install: 'Монтаж', yes: 'Добавить монтаж',
-    area: 'Площадь', product: 'Конструкция', installation: 'Монтаж', total: 'Стоимость', excluded: 'без монтажа и доставки', notIncluded: 'не входит в цену', extraTitle: 'Отдельно, не входит в стоимость', installationExtra: 'Монтаж (ориентировочно)', addInstall: 'Добавить монтаж', withExtra: 'с монтажом, без доставки', delivery: 'Доставка', separately: 'рассчитывается отдельно', viewOffer: 'Посмотреть КП', offerShort: 'КП', close: 'Закрыть', request: 'По запросу', none: 'Не выбрано',
+    area: 'Площадь', product: 'Конструкция', installation: 'Монтаж', total: 'Стоимость', excluded: 'без монтажа и доставки', notIncluded: 'не входит в цену', extraTitle: 'Отдельно, не входит в стоимость', installationExtra: 'Монтаж (ориентировочно)', addInstall: 'Добавить монтаж', withExtra: 'с монтажом, без доставки', delivery: 'Доставка', separately: 'рассчитывается отдельно', viewOffer: 'Посмотреть КП', offerShort: 'Коммерческое', close: 'Закрыть', request: 'По запросу', none: 'Не выбрано',
     requestNote: 'Для этой системы стоимость считает инженер после уточнения размеров. Отправьте заявку — ответим с предложением.',
     disclaimer: 'Предварительный расчёт не является офертой. Финальная стоимость подтверждается после замера и проверки технического задания. Доставка считается отдельно.',
     pdf: 'Сохранить PDF', pdfBusy: 'Готовим…', share: 'Копировать ссылку', shared: 'Ссылка скопирована', add: 'Добавить в проект', added: 'Добавлено в проект.', openCart: 'Открыть',
@@ -427,7 +427,7 @@ const swatches = { glass: { clear: '#d9eeec', graphite: '#4a5157', bronze: '#a57
   .gz-bar strong{font-size:24px;line-height:1.2;white-space:nowrap}
   .gz-bar small{font-size:11px;color:#6a746f}
   .gz-bar .button{text-align:center;justify-content:center;white-space:normal}
-  .gz-bar-actions{display:grid!important;grid-template-columns:58px minmax(0,150px);gap:6px}
+  .gz-bar-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,140px));gap:6px}
   .gz-bar-actions .button{width:100%!important;margin:0!important}
   .gz-bar-actions .button{min-height:0;padding:9px 14px;font-size:13px;cursor:pointer}
   .gz-extra{border:1px dashed #c3cec9;border-radius:12px;padding:10px 12px;margin:10px 0;font-size:14px}
@@ -585,10 +585,11 @@ const swatches = { glass: { clear: '#d9eeec', graphite: '#4a5157', bronze: '#a57
     .gz-viewport.gz-full{margin:0}
     .gz-hint{display:none}
     .gz-bar{position:fixed;left:0;right:0;bottom:0;z-index:40;border-radius:16px 16px 0 0;padding:10px 14px calc(10px + env(safe-area-inset-bottom));box-shadow:0 -8px 24px rgba(0,0,0,.14)}
-    .gz-bar.is-away{display:none}
+    .gz-bar.is-away,.gz-bar.is-typing{display:none}
     /* The price has a row of its own, so the buttons keep their width and their text stays inside. */
     .gz-bar{flex-direction:column;align-items:stretch;gap:8px}
-    .gz-bar-actions{grid-template-columns:72px minmax(0,1fr)}
+    .gz-bar-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .gz-bar-actions .button{min-height:44px;padding:8px 6px;line-height:1.25}
     /* The round "to top" button would sit on the main button of the price bar. */
     body:has(.gz-bar:not(.is-away)) .sg-scroll-progress{display:none}
     .gz-form{grid-template-columns:minmax(0,1fr);padding:18px}
