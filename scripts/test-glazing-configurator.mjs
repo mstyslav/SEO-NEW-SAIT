@@ -59,6 +59,9 @@ assert.deepEqual(u.map((w) => w.width), [5000, 3000, 3000, 5000], 'opposite wall
 // Configurator installation: $70 × 46 UAH × 12.5 m² = 40 250; construction stays 124 040.
 const own = price(normalize({ system: 'sliding-next', width: 5000, height: 2500 }), { installation: true }, { ...rates, installationUsdM2: 70, installationRateUah: 46 });
 assert.deepEqual([own.productUah, own.installationUah, own.totalUah], [124040, 40250, 164290]);
+// SLIDING SMART has its own m² price; its neighbours keep tariff × multiplier.
+const smart = (id) => price(normalize({ system: id, width: 5000, height: 2500 }), {}, { ...rates, usdRateUah: 45.5, systemUsdM2: { 'sliding-smart': 170 } }).productUah;
+assert.deepEqual([smart('sliding-smart'), smart('sliding-next')], [96688, 127400]);
 // Short links: every system survives the round trip and the owner's example stays short.
 const { encode, decode } = await import('../src/scripts/glazing/link.js');
 for (const s of SYSTEMS) {

@@ -26,6 +26,8 @@ const rates = {
   hardware: hardwareTable,
   finishes: finishTable,
   multipliers: { folding: multiplier('folding'), sliding: multiplier('sliding') },
+  // Systems with their own final m² price instead of tariff × multiplier (owner 2026-12-26).
+  systemUsdM2: { 'sliding-smart': 170 },
   // Fixed glazing, per m² of the opening (owner 2026-12-25); installation is the same as elsewhere.
   fixedUsdM2: 130
 };

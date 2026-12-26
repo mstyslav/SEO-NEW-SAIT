@@ -225,7 +225,8 @@ export function price(config, { installation }, rates) {
   if (system.type === 'none') return { areaM2, priced: true, productUah: 0, installationUah: 0, totalUah: 0 };
   if (!system.priced) return { areaM2, priced: false };
   // Fixed glazing is priced by its own area rate (owner 2026-12-25).
-  const usdM2 = system.type === 'fixed' ? rates.fixedUsdM2 : rates.productUsdM2 * rates.multipliers[system.type];
+  const usdM2 = system.type === 'fixed' ? rates.fixedUsdM2
+    : rates.systemUsdM2?.[system.id] ?? rates.productUsdM2 * rates.multipliers[system.type];
   const productUah = Math.round(areaM2 * usdM2 * rates.usdRateUah);
   const installationUah = installation ? Math.round(areaM2 * rates.installationUsdM2 * (rates.installationRateUah ?? rates.usdRateUah)) : 0;
   return { areaM2, priced: true, productUah, installationUah, totalUah: productUah + installationUah };

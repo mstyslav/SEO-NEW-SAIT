@@ -110,6 +110,9 @@ const dispose = (root) => {
   }
 };
 
+/** Which wall each end of a wall joins (-1 left, 1 right, seen from outside that wall). */
+const CORNERS = { front: { '-1': 'left', 1: 'right' }, left: { '-1': 'back', 1: 'front' }, right: { '-1': 'front', 1: 'back' }, back: { '-1': 'right', 1: 'left' } };
+
 export async function createScene(host, { onSashTap } = {}) {
   const small = Math.min(window.innerWidth, window.innerHeight) < 700;
   const renderer = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -968,7 +971,7 @@ export async function createScene(host, { onSashTap } = {}) {
   /* ---- sliding ---- */
 
   /** Threshold, head and side frames of a sliding wall. */
-  const slidingFrame = (group, section, W, H, tracks, alu) => {
+  const slidingFrame = (group, section, W, H, tracks, alu, corners) => {
     const lanes = Math.max(3, tracks);
     const half = (lanes * section.pitch) / 2 + 2;
     const centres = Array.from({ length: lanes }, (_, i) => (i - (lanes - 1) / 2) * section.pitch);
@@ -991,6 +994,7 @@ export async function createScene(host, { onSashTap } = {}) {
     }
     // Side profiles: a back web with a fin between every two tracks.
     for (const dir of [-1, 1]) {
+      if (corners.has(dir)) continue;
       group.add(box(0.008, H, half / 500, alu, dir * (W / 2 + section.side / 1000 - 0.011), H / 2, 0));
       for (let i = 0; i <= lanes; i++) {
         const z = Math.max(-half + 0.8, Math.min(half - 0.8, (i - lanes / 2) * section.pitch));
@@ -1194,13 +1198,24 @@ export async function createScene(host, { onSashTap } = {}) {
     const family = folding ? foldingOf(wall.system) : null;
     let depth = 0.06;
     let pitch = 0;
+    // Indoors two walls meet glass to glass (catalogue, 90° corner): no side profile and no post
+    // there, only one 20 × 20 corner profile. Ends of this wall (-1 left, 1 right) that are such.
+    const corners = new Set(cfg.env === 'interior' && (sliding || wall.type === 'fixed')
+      ? Object.entries(CORNERS[wall.id] ?? {})
+        .filter(([, next]) => cfg.walls.some((w) => w.id === next && (w.type === 'sliding' || w.type === 'fixed')))
+        .map(([dir]) => Number(dir))
+      : []);
+    // Of the two walls at a corner, the front or back one carries the corner profile.
+    const owner = wall.id === 'front' || wall.id === 'back';
     // Outer half width of a fixed frame, its sides in metres, and the width of one of its panes.
     const reach = W / 2 + 0.025;
     const frame = Object.fromEntries(Object.entries(frameOf(wall.frame)).map(([side, mm]) => [side, mm / 1000]));
-    const paneWidth = (2 * reach - frame.left - frame.right) / n;
+    const ends = [-1, 1].map((dir) => (corners.has(dir)
+      ? { out: W / 2, side: 0.004 } : { out: reach, side: dir < 0 ? frame.left : frame.right }));
+    const paneWidth = (ends[0].out + ends[1].out - ends[0].side - ends[1].side) / n;
     const leaves = folding ? foldingLeaves({ system: wall.system, width: W * 1000, sashes: n, opening: wall.opening }) : null;
 
-    if (sliding) ({ depth, pitch } = slidingFrame(group, section, W, H, wall.tracks, alu));
+    if (sliding) ({ depth, pitch } = slidingFrame(group, section, W, H, wall.tracks, alu, corners));
     else if (folding) {
       depth = family.depth / 1000;
       group.add(run(family.head.outline, W + 0.04, alu, 0, H - family.head.height / 1000, 0, family.head.holes));
@@ -1227,17 +1242,21 @@ export async function createScene(host, { onSashTap } = {}) {
       // Like the side profiles of the other systems, the frame runs up to the posts.
       depth = 0.02;
       const { top, bottom, left, right } = frame;
-      group.add(box(2 * reach, bottom, depth, alu, 0, bottom / 2, 0));
-      group.add(box(2 * reach, top, depth, alu, 0, H - top / 2, 0));
-      group.add(box(left, H - top - bottom, depth, alu, left / 2 - reach, bottom + (H - top - bottom) / 2, 0));
-      group.add(box(right, H - top - bottom, depth, alu, reach - right / 2, bottom + (H - top - bottom) / 2, 0));
+      const [a, b] = ends;
+      const long = a.out + b.out;
+      group.add(box(long, bottom, depth, alu, (b.out - a.out) / 2, bottom / 2, 0));
+      group.add(box(long, top, depth, alu, (b.out - a.out) / 2, H - top / 2, 0));
+      for (const [dir, end, size] of [[-1, a, left], [1, b, right]]) {
+        if (!corners.has(dir)) group.add(box(size, H - top - bottom, depth, alu, dir * (end.out - size / 2), bottom + (H - top - bottom) / 2, 0));
+        else if (owner) group.add(box(0.02, H, 0.02, alu, dir * W / 2, H / 2, 0));
+      }
     }
 
     if (sliding && cfg.stopper && cfg.stopper !== 'none') {
       // Fixators 1042/1043: a small body on the side profile at the bottom, room side.
       const outer = section.side / 1000 - 0.01;
       for (const dir of [-1, 1]) {
-        const x = dir * (W / 2 + outer / 2);
+        const x = dir * (corners.has(dir) ? W / 2 - 0.03 : W / 2 + outer / 2);
         group.add(box(0.045, 0.026, 0.024, steel, x, 0.06, -depth / 2 - 0.012), rod(0.01, 0.018, steel, x - dir * 0.008, 0.06, -depth / 2 - 0.032, 'z'));
       }
       // The set is one short and one long: say which side gets which.
@@ -1257,7 +1276,7 @@ export async function createScene(host, { onSashTap } = {}) {
       const fromRight = wall.opening === 'right' || (wall.opening === 'center' && i >= perSide);
       const order = fromRight ? n - 1 - i : i;
       const x = fold ? -W / 2 + fold.from / 1000 + lw / 2
-        : sliding ? -W / 2 + sw * (i + 0.5) : frame.left - reach + paneWidth * (i + 0.5);
+        : sliding ? -W / 2 + sw * (i + 0.5) : ends[0].side - ends[0].out + paneWidth * (i + 0.5);
       const side = fold ? fold.dir : fromRight ? -1 : 1;
       const count = wall.opening === 'center' ? (fromRight ? n - perSide : perSide) : n;
       // The leading sash carries the handle: last of a sliding stack, first (door) of a folding one.
@@ -1338,6 +1357,12 @@ export async function createScene(host, { onSashTap } = {}) {
         if (leading && wall.opening === 'center') grips.add(side);
       }
       for (const dir of grips) addHandle(g, cfg, dir * (lw / 2 - 0.1), handleY, face, materials);
+      // On a sliding wall the corner profile is glued to the end sash and leaves with it.
+      if (sliding && owner) {
+        for (const dir of corners) {
+          if (i === (dir < 0 ? 0 : n - 1)) g.add(box(0.02, H - 0.05, 0.02, alu, dir * (lw / 2 - 0.006), 0, 0));
+        }
+      }
       // MOMENTUM: hinges between the linked sashes, on the face that closes as they fold.
       if (folding && wall.system === 'momentum' && fold.role !== 'door' && fold.k < fold.count - (wall.opening === 'center' ? 1 : 2)) {
         const face2 = (fold.k % 2 ? -1 : 1) * (family.sash.width / 2000 + 0.006);
