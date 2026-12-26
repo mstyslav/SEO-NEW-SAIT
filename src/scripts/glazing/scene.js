@@ -11,9 +11,9 @@ import {
   LineBasicMaterial, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, OrthographicCamera,
   PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, PointLight, Raycaster,
   RepeatWrapping, Scene, ShadowMaterial, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, TextureLoader,
-  TorusGeometry, Vector2, Vector3, WebGLRenderer
+  TorusGeometry, Vector2, Vector3, WebGLRenderer, Matrix4
 } from 'three';
-import { fixatorSides, lockFamily, lockOf, foldingLeaves } from './model.js';
+import { fixatorSides, lockFamily, lockOf, foldingLeaves, frameOf } from './model.js';
 import { foldingOf, guillotineOf, slidingOf, stem } from './sections.js';
 import { createProfiles } from './profiles.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -211,8 +211,11 @@ export async function createScene(host, { onSashTap } = {}) {
 
   let sashes = [];
   let state = null;
-  let openAmount = 0;
-  let openTarget = 0;
+  // How far the glazing is open to the left and to the right, and where each is heading.
+  const openAmount = { left: 0, right: 0 };
+  const openTarget = { left: 0, right: 0 };
+  /** Walls of the photo in the order they were drawn, for taps. */
+  let drawn = [];
   let cameraTween = null;
   let frame = 0;
   let visible = true;
@@ -373,6 +376,7 @@ export async function createScene(host, { onSashTap } = {}) {
     };
     const order = [...walls].sort((a, b) => Number(!photo[a].far) - Number(!photo[b].far));
     let between = photo.mid;
+    drawn = order;
     for (const id of order) {
       if (between && !photo[id].far) {
         layer(between);
@@ -388,9 +392,11 @@ export async function createScene(host, { onSashTap } = {}) {
       group.updateMatrixWorld(true);
       const length = state.walls.find((w) => w.id === id).width / 1000;
       // picture ← wall ← world ← camera: the camera sits at `eye` only so that reflections look right.
-      photoCamera.projectionMatrix
+      group.userData.toScreen = new Matrix4()
         .makeTranslation((2 * dx) / width, (-2 * dy) / height, 0)
-        .multiply(photoMatrix(photo[id], window_, length, state.height / 1000))
+        .multiply(photoMatrix(photo[id], window_, length, state.height / 1000));
+      photoCamera.projectionMatrix
+        .copy(group.userData.toScreen)
         .multiply(unplaced)
         .multiply(photoCamera.matrixWorld);
       photoCamera.projectionMatrixInverse.copy(photoCamera.projectionMatrix).invert();
@@ -413,11 +419,15 @@ export async function createScene(host, { onSashTap } = {}) {
     frame = 0;
     live = false;
     let more = false;
-    if (openAmount !== openTarget) {
+    const behind = () => ['left', 'right'].filter((side) => openAmount[side] !== openTarget[side]);
+    if (behind().length) {
       const step = 0.016;
-      openAmount = openTarget > openAmount ? Math.min(openTarget, openAmount + step) : Math.max(openTarget, openAmount - step);
+      for (const side of behind()) {
+        const [at, to] = [openAmount[side], openTarget[side]];
+        openAmount[side] = to > at ? Math.min(to, at + step) : Math.max(to, at - step);
+      }
       applyOpening();
-      more = openAmount !== openTarget;
+      more = behind().length > 0;
     }
     if (cameraTween) {
       cameraTween.t = Math.min(1, cameraTween.t + 0.04);
@@ -907,7 +917,8 @@ export async function createScene(host, { onSashTap } = {}) {
     environment.add(box(deckW, 0.06, deckD, std(0x4f3b2c, 0.85), 0, -0.033, deckZ));
 
     // Flat roof with a dark fascia, timber ceiling, slim columns.
-    const half = W / 2 + 0.14;
+    // The posts stand right against the side profiles of the glazing.
+    const half = W / 2 + 0.09;
     const roofD = D + 0.42;
     environment.add(box(W + 0.72, 0.2, roofD, frame, 0, H + 0.13, -D / 2));
     environment.add(slab('cladding', W + 0.56, 0.02, roofD - 0.16, 1.6, 0, H + 0.022, -D / 2, { color: 0xe6d3c0 }));
@@ -1183,6 +1194,10 @@ export async function createScene(host, { onSashTap } = {}) {
     const family = folding ? foldingOf(wall.system) : null;
     let depth = 0.06;
     let pitch = 0;
+    // Outer half width of a fixed frame, its sides in metres, and the width of one of its panes.
+    const reach = W / 2 + 0.025;
+    const frame = Object.fromEntries(Object.entries(frameOf(wall.frame)).map(([side, mm]) => [side, mm / 1000]));
+    const paneWidth = (2 * reach - frame.left - frame.right) / n;
     const leaves = folding ? foldingLeaves({ system: wall.system, width: W * 1000, sashes: n, opening: wall.opening }) : null;
 
     if (sliding) ({ depth, pitch } = slidingFrame(group, section, W, H, wall.tracks, alu));
@@ -1208,11 +1223,14 @@ export async function createScene(host, { onSashTap } = {}) {
         }
       }
     } else {
-      // Fixed glazing (owner 2026-12-25): a 20 × 20 profile at the bottom and sides, 20 × 36 on top.
+      // Fixed glazing (owner 2026-12-25): a 20 × 20 or 20 × 36 profile on each side, as chosen.
+      // Like the side profiles of the other systems, the frame runs up to the posts.
       depth = 0.02;
-      group.add(box(W, 0.02, depth, alu, 0, 0.01, 0));
-      group.add(box(W, 0.036, depth, alu, 0, H - 0.018, 0));
-      for (const dir of [-1, 1]) group.add(box(0.02, H - 0.056, depth, alu, dir * (W / 2 - 0.01), H / 2 - 0.008, 0));
+      const { top, bottom, left, right } = frame;
+      group.add(box(2 * reach, bottom, depth, alu, 0, bottom / 2, 0));
+      group.add(box(2 * reach, top, depth, alu, 0, H - top / 2, 0));
+      group.add(box(left, H - top - bottom, depth, alu, left / 2 - reach, bottom + (H - top - bottom) / 2, 0));
+      group.add(box(right, H - top - bottom, depth, alu, reach - right / 2, bottom + (H - top - bottom) / 2, 0));
     }
 
     if (sliding && cfg.stopper && cfg.stopper !== 'none') {
@@ -1238,7 +1256,8 @@ export async function createScene(host, { onSashTap } = {}) {
       const lw = fold ? fold.width / 1000 : sw;
       const fromRight = wall.opening === 'right' || (wall.opening === 'center' && i >= perSide);
       const order = fromRight ? n - 1 - i : i;
-      const x = fold ? -W / 2 + fold.from / 1000 + lw / 2 : -W / 2 + sw * (i + 0.5);
+      const x = fold ? -W / 2 + fold.from / 1000 + lw / 2
+        : sliding ? -W / 2 + sw * (i + 0.5) : frame.left - reach + paneWidth * (i + 0.5);
       const side = fold ? fold.dir : fromRight ? -1 : 1;
       const count = wall.opening === 'center' ? (fromRight ? n - perSide : perSide) : n;
       // The leading sash carries the handle: last of a sliding stack, first (door) of a folding one.
@@ -1297,19 +1316,28 @@ export async function createScene(host, { onSashTap } = {}) {
         railBottom = bottom;
       } else {
         g = new Group();
-        // The panes sit in the frame, with only their polished edges between them.
-        const tall = H - 0.032;
-        g.add(leaf(sw - 0.004, tall, 0.01, glass, 0, -0.004));
+        // The panes sit in the frame, with only their polished edges between them: no overlap.
+        const tall = H - frame.top - frame.bottom + 0.008;
+        const middle = (frame.bottom - frame.top) / 2;
+        g.add(leaf(paneWidth - 0.004, tall, 0.01, glass, 0, middle));
         for (const [meets, dir] of [[i > 0, -1], [i < n - 1, 1]]) {
           if (!meets) continue;
-          const strip = box(0.002, tall, 0.012, edge, dir * (sw / 2 - 0.002), -0.004, 0);
+          const strip = box(0.002, tall, 0.012, edge, dir * (paneWidth / 2 - 0.002), middle, 0);
           strip.castShadow = false;
           g.add(strip);
         }
       }
 
       const handleY = Math.min(1.1, H * 0.55) - H / 2;
-      if (leading && (sliding || folding) && !(sliding && section.stile)) addHandle(g, cfg, side * (lw / 2 - 0.1), handleY, face, materials);
+      // A sliding wall is pushed either way: handles on both end sashes and where two halves meet.
+      const grips = new Set();
+      if (folding && leading) grips.add(side);
+      if (sliding && !section.stile) {
+        if (i === 0) grips.add(-1);
+        if (i === n - 1) grips.add(1);
+        if (leading && wall.opening === 'center') grips.add(side);
+      }
+      for (const dir of grips) addHandle(g, cfg, dir * (lw / 2 - 0.1), handleY, face, materials);
       // MOMENTUM: hinges between the linked sashes, on the face that closes as they fold.
       if (folding && wall.system === 'momentum' && fold.role !== 'door' && fold.k < fold.count - (wall.opening === 'center' ? 1 : 2)) {
         const face2 = (fold.k % 2 ? -1 : 1) * (family.sash.width / 2000 + 0.006);
@@ -1326,7 +1354,7 @@ export async function createScene(host, { onSashTap } = {}) {
 
       g.position.set(x, H / 2, z);
       group.add(g);
-      list.push({ group: g, type: wall.type, x, z, order, side, sw: lw, count, W, fold, momentum: wall.system === 'momentum', center: wall.opening === 'center' });
+      list.push({ group: g, type: wall.type, x, z, order, index: i, side, sw: lw, count, W, fold, momentum: wall.system === 'momentum', center: wall.opening === 'center' });
     }
     return { group, list };
   };
@@ -1376,18 +1404,25 @@ export async function createScene(host, { onSashTap } = {}) {
   const clamp01 = (t) => Math.min(1, Math.max(0, t));
 
   function applyOpening() {
+    // Folding and guillotine walls have one way to open: either slider drives them.
+    const amount = Math.max(openAmount.left, openAmount.right);
     for (const s of sashes) {
       if (s.type === 'guillotine') {
-        s.group.position.y = s.base + s.lift * ease(openAmount);
+        s.group.position.y = s.base + s.lift * ease(amount);
       } else if (s.type === 'sliding') {
-        const parked = s.side * (-s.W / 2 + s.sw / 2 + s.order * 0.025);
-        s.group.position.x = s.x + (parked - s.x) * ease(openAmount);
+        // From the centre each half answers to its own side; otherwise the whole stack goes
+        // to the side asked for, the sash at that end staying in front.
+        const toLeft = s.center ? s.side > 0 : openAmount.left >= openAmount.right;
+        const open = openAmount[toLeft ? 'left' : 'right'];
+        const rank = s.center ? s.order : toLeft ? s.index : s.count - 1 - s.index;
+        const parked = (toLeft ? 1 : -1) * (-s.W / 2 + s.sw / 2 + rank * 0.025);
+        s.group.position.x = s.x + (parked - s.x) * ease(open);
       } else if (s.type === 'folding') {
         const { k, count, stack, role } = s.fold;
         const jamb = -stack * s.W / 2;
         if (role === 'door') {
           // The swing door turns on its own jamb, before anything else moves.
-          const p = ease(clamp01(s.momentum ? openAmount * 4 : openAmount * count));
+          const p = ease(clamp01(s.momentum ? amount * 4 : amount * count));
           const turn = (Math.PI / 2) * p;
           const hinge = -s.side * s.W / 2 + s.side * 0.03;
           const arm = s.sw / 2 - 0.03;
@@ -1396,7 +1431,7 @@ export async function createScene(host, { onSashTap } = {}) {
           s.group.rotation.y = s.side * turn;
         } else if (s.momentum) {
           // Concertina: every sash keeps its middle on the track, the half sash pivots at the jamb.
-          const p = ease(s.center ? openAmount : clamp01((openAmount - 0.25) / 0.75));
+          const p = ease(s.center ? amount : clamp01((amount - 0.25) / 0.75));
           const full = role === 'half' ? s.sw * 2 : s.sw;
           const turn = Math.acos(Math.min(1, 0.075 / full)) * p;
           s.group.position.x = jamb + stack * (0.035 * p + Math.cos(turn) * (role === 'half' ? full / 4 : k * full));
@@ -1404,7 +1439,7 @@ export async function createScene(host, { onSashTap } = {}) {
           s.group.rotation.y = stack * turn * (k % 2 ? -1 : 1);
         } else {
           // One after another: run along the track to the parking, then turn across it.
-          const p = clamp01(openAmount * count - k);
+          const p = clamp01(amount * count - k);
           const slide = ease(clamp01(p / 0.6));
           const q = ease(clamp01((p - 0.6) / 0.4));
           const park = jamb + stack * (0.12 + k * 0.075);
@@ -1525,12 +1560,31 @@ export async function createScene(host, { onSashTap } = {}) {
     if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
     const rect = renderer.domElement.getBoundingClientRect();
     pointer.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
-    if (photoOf()) {
-      ray.ray.origin.set(pointer.x, pointer.y, -1).applyMatrix4(photoCamera.projectionMatrixInverse).applyMatrix4(photoCamera.matrixWorld);
-      ray.ray.direction.set(pointer.x, pointer.y, 1).applyMatrix4(photoCamera.projectionMatrixInverse).applyMatrix4(photoCamera.matrixWorld).sub(ray.ray.origin).normalize();
-      ray.camera = camera;
-    } else ray.setFromCamera(pointer, camera);
-    if (ray.intersectObjects(sashes.map((s) => s.group), true).length) onSashTap?.();
+    // The tapped half of a wall says which way it opens (seen from outside, as the sliders).
+    const photo = photoOf();
+    if (photo) {
+      for (const id of [...drawn].reverse()) {
+        const wall = state.walls.find((w) => w.id === id);
+        const toScreen = construction.children.find((g) => g.userData.wall === id)?.userData.toScreen;
+        if (!toScreen || !['sliding', 'folding', 'guillotine'].includes(wall?.type)) continue;
+        // Where the line of sight crosses the plane of this wall, in the wall's own metres.
+        const inverse = toScreen.clone().invert();
+        const from = new Vector3(pointer.x, pointer.y, -1).applyMatrix4(inverse);
+        const to = new Vector3(pointer.x, pointer.y, 1).applyMatrix4(inverse);
+        const k = from.z / (from.z - to.z);
+        const x = from.x + (to.x - from.x) * k;
+        const y = from.y + (to.y - from.y) * k;
+        // A far wall is seen from inside, so its own left is on the right of the screen.
+        if (Math.abs(x) <= wall.width / 2000 && y >= 0 && y <= state.height / 1000) return onSashTap?.((photo[id].far ? -x : x) < 0 ? 'left' : 'right');
+      }
+      return;
+    }
+    ray.setFromCamera(pointer, camera);
+    const hit = ray.intersectObjects(sashes.map((s) => s.group), true)[0];
+    if (!hit) return;
+    let group = hit.object;
+    while (group.parent && !group.userData.wall) group = group.parent;
+    onSashTap?.(group.worldToLocal(hit.point.clone()).x < 0 ? 'left' : 'right');
   });
 
   let currentMood = '';
@@ -1566,9 +1620,9 @@ export async function createScene(host, { onSashTap } = {}) {
     },
     /** 0 = closed, 1 = fully open. `animate` false follows a slider directly. */
     setOpen(amount, animate = true) {
-      openTarget = Math.min(1, Math.max(0, amount));
+      for (const side of ['left', 'right']) openTarget[side] = Math.min(1, Math.max(0, amount[side]));
       if (!animate || matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        openAmount = openTarget;
+        Object.assign(openAmount, openTarget);
         applyOpening();
       }
       invalidate();

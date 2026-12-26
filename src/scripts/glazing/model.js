@@ -43,8 +43,8 @@ export const SYSTEMS = [
   { ...sys('giliotina-thermo', 'GILIOTINA THERMO', 'guillotine', 3000, 3000, '24', false), lift: 'down' },
   { ...sys('giliotina-thermo-top', 'GILIOTINA THERMO', 'guillotine', 3000, 3000, '24', false), lift: 'up' },
   { ...sys('giliotina-balcon', 'GILIOTINA BALCON', 'guillotine', 3500, 3000, '22', false), lift: 'down', tilt: true },
-  // Not catalog systems: a fixed glazed wall (no tariff yet) and a wall left open.
-  sys('fixed', '', 'fixed', 1000, 3000, '10', false),
+  // Not catalog systems: a fixed glazed wall (its own m² rate, rates.fixedUsdM2) and a wall left open.
+  sys('fixed', '', 'fixed', 1000, 3000, '10'),
   sys('none', '', 'none', 10000, 3500, '')
 ];
 
@@ -60,6 +60,17 @@ export const SHAPES = {
 export const ENVIRONMENTS = ['terrace', 'interior'];
 export const OPENINGS = ['left', 'center', 'right'];
 export const LIMITS = { minWidth: 1000, maxWidth: 10000, minHeight: 1000 };
+/**
+ * Frame of a fixed wall (owner 2026-12-25): every side takes a 20×20 or a 20×36 profile.
+ * A wall keeps it as a number, one bit per side that is 20×36; the usual one has it on top only.
+ */
+export const FRAME_SIDES = ['top', 'bottom', 'left', 'right'];
+export const DEFAULT_FRAME = 1;
+export const frameOf = (frame) => {
+  const value = Number.isInteger(frame) && frame >= 0 && frame < 16 ? frame : DEFAULT_FRAME;
+  return Object.fromEntries(FRAME_SIDES.map((side, i) => [side, value & (1 << i) ? 36 : 20]));
+};
+
 /** Narrowest sash the configurator offers, mm. */
 const MIN_SASH = 400;
 /**
@@ -189,6 +200,7 @@ export function normalize(input) {
     : 0;
 
   return { lift: system.lift,
+    ...(system.type === 'fixed' ? { frame: input.frame ?? DEFAULT_FRAME } : {}),
     type: system.type,
     system: system.id,
     width,
@@ -212,8 +224,9 @@ export function price(config, { installation }, rates) {
   const areaM2 = system.type === 'none' ? 0 : (config.width / 1000) * (config.height / 1000);
   if (system.type === 'none') return { areaM2, priced: true, productUah: 0, installationUah: 0, totalUah: 0 };
   if (!system.priced) return { areaM2, priced: false };
-  const multiplier = rates.multipliers[system.type];
-  const productUah = Math.round(areaM2 * rates.productUsdM2 * multiplier * rates.usdRateUah);
+  // Fixed glazing is priced by its own area rate (owner 2026-12-25).
+  const usdM2 = system.type === 'fixed' ? rates.fixedUsdM2 : rates.productUsdM2 * rates.multipliers[system.type];
+  const productUah = Math.round(areaM2 * usdM2 * rates.usdRateUah);
   const installationUah = installation ? Math.round(areaM2 * rates.installationUsdM2 * (rates.installationRateUah ?? rates.usdRateUah)) : 0;
   return { areaM2, priced: true, productUah, installationUah, totalUah: productUah + installationUah };
 }
@@ -261,7 +274,9 @@ export function hardware(walls, state, table, usdRateUah) {
       if (['handle', 'overlap', 'seal', 'jamb'].includes(option) && w.system === 'sliding-max-slim') continue;
       const leading = w.opening === 'center' ? 2 : 1;
       // A smart or glass lock and a MAX SLIM lock are one set per opening.
-      const kit = option === 'lock' && (family !== 'slim' || chosen === 'glass') ? 1 : { wall: 1, side: 2, leading, sash: w.sashes, joint: w.sashes - 1 }[per];
+      // A sliding wall is moved from either end: a handle on both end sashes, and on the two that meet.
+      const end = w.opening === 'center' ? 4 : 2;
+      const kit = option === 'lock' && (family !== 'slim' || chosen === 'glass') ? 1 : { wall: 1, side: 2, leading, end, sash: w.sashes, joint: w.sashes - 1 }[per];
       groups.set(family, (groups.get(family) ?? 0) + kit);
     }
     for (const [family, count] of groups) {

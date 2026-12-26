@@ -49,7 +49,9 @@ const walls = { front: wall('sliding-next', 5000), left: wall('tiara-max', 3000)
 const l = project({ shape: 'left', height: 2500, installation: true, walls }, rates);
 assert.deepEqual([l.priced, l.totalUah, l.areaM2], [true, 252511, 20]);
 assert.equal(project({ shape: 'right', height: 2500, installation: true, walls }, rates).totalUah, 162803, 'open wall costs nothing');
-assert.equal(project({ shape: 'box', height: 2500, installation: true, walls }, rates).priced, false, 'fixed wall has no tariff');
+// Fixed glazing: its own m² rate, no system multiplier; installation as everywhere.
+const pane = price(normalize({ system: 'fixed', width: 5000, height: 2500 }), { installation: true }, { ...rates, fixedUsdM2: 130, usdRateUah: 45.5, installationUsdM2: 70, installationRateUah: 45.5 });
+assert.deepEqual([pane.productUah, pane.installationUah, pane.totalUah], [73938, 39813, 113751]);
 assert.equal(project({ shape: 'left', height: 3000, installation: true, walls }, rates).height, 3000);
 assert.equal(project({ shape: 'straight', height: 9000, installation: true, walls }, rates).height, 3000);
 const u = project({ shape: 'box', height: 2500, installation: true, walls }, rates).walls;
@@ -63,6 +65,15 @@ for (const s of SYSTEMS) {
   const saved = { shape: 'straight', env: 'interior', installation: true, height: 2400, glass: 'bronze', color: '9005', handle: 'bar600', lock: 'key', stopper: 'set', overlap: '25', seal: 'two', jamb: 'none', walls: { front: { system: s.id, width: 4321, sashes: 4, opening: 'center' } } };
   assert.deepEqual(decode(encode(saved)), saved, `${s.id}: link`);
 }
+// A frame chosen side by side survives both link forms; a usual one adds nothing to the link.
+const { encodeShort, decodeShort } = await import('../src/scripts/glazing/link.js');
+const framed = (frame) => ({ shape: 'straight', env: 'terrace', installation: false, height: 2500, glass: 'clear', color: '7016', handle: 'knob', lock: 'none', stopper: 'none', overlap: '13', seal: 'one', jamb: 'felt', walls: { front: { system: 'fixed', width: 3000, sashes: 3, opening: 'left', ...frame } } });
+for (const frame of [0, 5, 15]) {
+  assert.equal(decodeShort(encodeShort(framed({ frame }))).walls.front.frame, frame, `short link frame ${frame}`);
+  assert.equal(decode(encode(framed({ frame }))).walls.front.frame, frame, `long link frame ${frame}`);
+}
+assert.equal(encodeShort(framed({ frame: 1 })), encodeShort(framed({})));
+assert.equal(normalize({ system: 'fixed', width: 3000 }).frame, 1, 'usual frame: 20×36 on top only');
 const gt = (width, sashes) => ({ system: 'giliotina-twin', width, sashes, opening: 'left' });
 assert.equal(encode({ shape: 'u', env: 'terrace', installation: true, height: 2500, glass: 'clear', color: '7016', handle: 'knob', lock: 'none', stopper: 'none', overlap: '13', seal: 'one', jamb: 'felt', walls: { front: gt(5000, 2), left: gt(3000, 1), right: gt(3000, 1) } }), 'um-2500-gt5000x2-gt3000x1-gt3000x1');
 for (const bad of ['', 'x', 'u-2500', 's-2500-zz1x1', 's-abc-sn5000x5']) assert.equal(decode(bad), null, `bad link ${bad}`);
@@ -145,7 +156,6 @@ assert.equal(standardColor([{ system: 'sliding-next' }], finishTable), '7016');
 assert.equal(inSystem('sliding-next', '7016').hardware.pending.length, 0);
 
 // Short address: every project survives the round trip, and a plain one is at most 10 characters.
-const { encodeShort, decodeShort } = await import('../src/scripts/glazing/link.js');
 const plain = { shape: 'straight', env: 'terrace', installation: false, height: 2500, glass: 'clear', color: '7016', handle: 'knob', lock: 'none', stopper: 'none', overlap: '13', seal: 'one', jamb: 'felt', walls: { front: { system: 'sliding-next', width: 5000, sashes: 6, opening: 'center' } } };
 assert.deepEqual(decodeShort(encodeShort(plain)), plain);
 assert.ok(encodeShort(plain).length <= 10, encodeShort(plain));

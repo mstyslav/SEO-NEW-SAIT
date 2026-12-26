@@ -25,7 +25,9 @@ const rates = {
   usdRateUah: USD_UAH,
   hardware: hardwareTable,
   finishes: finishTable,
-  multipliers: { folding: multiplier('folding'), sliding: multiplier('sliding') }
+  multipliers: { folding: multiplier('folding'), sliding: multiplier('sliding') },
+  // Fixed glazing, per m² of the opening (owner 2026-12-25); installation is the same as elsewhere.
+  fixedUsdM2: 130
 };
 
 const T = {
@@ -34,13 +36,13 @@ const T = {
     tab3d: '3D', tabDrawing: 'Креслення', open: 'Відкрити', close: 'Закрити', dims: 'Розміри',
     views: { angle: 'Перспектива', outside: 'Зовні', inside: 'Зсередини', side: 'Збоку', top: 'Зверху', detail: 'Деталь' },
     moods: { day: 'День', evening: 'Вечір', studio: 'Студія' },
-    hint: 'Поверніть модель пальцем або мишею, двома пальцями чи коліщатком — масштаб. Торкніться стулки, щоб відкрити.',
+    hint: 'Поверніть модель пальцем або мишею, двома пальцями чи коліщатком — масштаб. Торкніться скла ліворуч чи праворуч, щоб відкрити в той бік.',
     s1: 'Конструкція', s2: 'Розміри', s3: 'Комплектація', s4: 'Підсумок',
     types: { sliding: 'Розсувне', fixed: 'Глухе', none: 'Без скління', folding: 'Складне', guillotine: 'Гільйотинне' },
     steps: ['Система', 'Розміри', 'Опції', 'Підсумок'], envs: { terrace: 'Тераса', interior: 'Інтер’єр' },
     shapes: { straight: 'Пряма', left: 'Г зліва', right: 'Г справа', u: 'П-форма', box: '4 стіни' },
     wallNames: { front: 'Фасад', left: 'Ліва стіна', right: 'Права стіна', back: 'Задня стіна' }, shapeLabel: 'Форма', wallLabel: 'Яку стіну налаштовуємо',
-    opening: 'Відкриття', back: 'До систем', fullscreen: 'На весь екран', offer: 'Отримати пропозицію', withInstall: 'з монтажем', noInstall: 'без монтажу', partial: 'Пораховано частину', mood: 'Освітлення', kit: 'комплект', whole: 'Усі стіни', fixedName: 'Глухе скління', paneCount: 'Кількість секцій',
+    opening: 'Відкриття', openLeft: '← Вліво', openRight: 'Вправо →', frameLabel: 'Профіль рами', frameHint: 'Сторони вказані, якщо дивитися з вулиці.', frameWord: 'профіль', frameSides: { top: 'Верх', bottom: 'Низ', left: 'Зліва', right: 'Справа' }, back: 'До систем', fullscreen: 'На весь екран', offer: 'Отримати пропозицію', withInstall: 'з монтажем', noInstall: 'без монтажу', partial: 'Пораховано частину', mood: 'Освітлення', kit: 'комплект', whole: 'Усі стіни', fixedName: 'Глухе скління', paneCount: 'Кількість секцій',
     system: 'Система', side: 'Куди відкривається', openings: { left: 'Ліворуч', center: 'Від центру', right: 'Праворуч' }, sideNote: 'Сторони вказані, якщо дивитися з вулиці.', included: 'так',
     width: 'Ширина, мм', height: 'Висота, мм', sashes: 'Кількість стулок', modules: 'Кількість модулів', sashWidth: 'Ширина стулки ≈',
     glass: 'Скло', glasses: { clear: 'Прозоре', graphite: 'Графіт', bronze: 'Бронза', satin: 'Сатин' },
@@ -92,13 +94,13 @@ const T = {
     tab3d: '3D', tabDrawing: 'Чертёж', open: 'Открыть', close: 'Закрыть', dims: 'Размеры',
     views: { angle: 'Перспектива', outside: 'Снаружи', inside: 'Изнутри', side: 'Сбоку', top: 'Сверху', detail: 'Деталь' },
     moods: { day: 'День', evening: 'Вечер', studio: 'Студия' },
-    hint: 'Поворачивайте модель пальцем или мышью, двумя пальцами или колёсиком — масштаб. Коснитесь створки, чтобы открыть.',
+    hint: 'Поворачивайте модель пальцем или мышью, двумя пальцами или колёсиком — масштаб. Коснитесь стекла слева или справа, чтобы открыть в ту сторону.',
     s1: 'Конструкция', s2: 'Размеры', s3: 'Комплектация', s4: 'Итог',
     types: { sliding: 'Раздвижное', fixed: 'Глухое', none: 'Без остекления', folding: 'Складное', guillotine: 'Гильотинное' },
     steps: ['Система', 'Размеры', 'Опции', 'Итог'], envs: { terrace: 'Терраса', interior: 'Интерьер' },
     shapes: { straight: 'Прямая', left: 'Г слева', right: 'Г справа', u: 'П-форма', box: '4 стены' },
     wallNames: { front: 'Фасад', left: 'Левая стена', right: 'Правая стена', back: 'Задняя стена' }, shapeLabel: 'Форма', wallLabel: 'Какую стену настраиваем',
-    opening: 'Открытие', back: 'К системам', fullscreen: 'На весь экран', offer: 'Получить предложение', withInstall: 'с монтажом', noInstall: 'без монтажа', partial: 'Посчитана часть', mood: 'Освещение', kit: 'комплект', whole: 'Все стены', fixedName: 'Глухое остекление', paneCount: 'Количество секций',
+    opening: 'Открытие', openLeft: '← Влево', openRight: 'Вправо →', frameLabel: 'Профиль рамы', frameHint: 'Стороны указаны, если смотреть с улицы.', frameWord: 'профиль', frameSides: { top: 'Верх', bottom: 'Низ', left: 'Слева', right: 'Справа' }, back: 'К системам', fullscreen: 'На весь экран', offer: 'Получить предложение', withInstall: 'с монтажом', noInstall: 'без монтажа', partial: 'Посчитана часть', mood: 'Освещение', kit: 'комплект', whole: 'Все стены', fixedName: 'Глухое остекление', paneCount: 'Количество секций',
     system: 'Система', side: 'Куда открывается', openings: { left: 'Влево', center: 'От центра', right: 'Вправо' }, sideNote: 'Стороны указаны, если смотреть с улицы.', included: 'да',
     width: 'Ширина, мм', height: 'Высота, мм', sashes: 'Количество створок', modules: 'Количество модулей', sashWidth: 'Ширина створки ≈',
     glass: 'Стекло', glasses: { clear: 'Прозрачное', graphite: 'Графит', bronze: 'Бронза', satin: 'Сатин' },
@@ -156,11 +158,15 @@ const swatches = { glass: { clear: '#d9eeec', graphite: '#4a5157', bronze: '#a57
       <div class="gz-drawing" data-drawing hidden></div>
       <a class="gz-float gz-back" href={lp('/bezramne-sklinnya/')}>← {T.back}</a>
       <button type="button" class="gz-float gz-full-btn" data-full aria-pressed="false" aria-label={T.fullscreen}>⛶</button>
-      <label class="gz-slider" data-overlay>
-        <span>{T.opening}</span>
-        <input type="range" min="0" max="100" step="1" value="0" data-open />
-        <output data-open-value>0%</output>
-      </label>
+      <div class="gz-slider" data-overlay>
+        {['left', 'right'].map((side) => (
+          <label data-open-row={side} hidden={side === 'right'}>
+            <span data-open-name>{T.opening}</span>
+            <input type="range" min="0" max="100" step="1" value="0" data-open={side} />
+            <output data-open-value={side}>0%</output>
+          </label>
+        ))}
+      </div>
     </div>
     <div class="gz-views">
       <button type="button" class="gz-nodes-btn" data-nodes-open>{T.nodesButton}</button>
@@ -226,6 +232,16 @@ const swatches = { glass: { clear: '#d9eeec', graphite: '#4a5157', bronze: '#a57
           {SYSTEMS.filter((s) => !['fixed', 'none'].includes(s.id)).map((s) => <option value={s.id} data-type={s.type} data-unlisted={s.unlisted ? '1' : undefined}>{s.lift ? `${s.name} · ${T.stacks[s.lift]}` : s.name}</option>)}
         </select>
         <p class="gz-facts" data-facts></p>
+      </div>
+      <div data-frame-block hidden>
+        <span class="gz-label">{T.frameLabel}</span>
+        <span class="gz-small">{T.frameHint}</span>
+        {Object.entries(T.frameSides).map(([side, name]) => (
+          <div class="gz-frame-row">
+            <span>{name}</span>
+            <div class="gz-seg">{[20, 36].map((size) => <button type="button" data-frame={side} data-size={size}>20×{size}</button>)}</div>
+          </div>
+        ))}
       </div>
       <div data-opening-block>
         <span class="gz-label">{T.side}</span>
@@ -370,7 +386,11 @@ const swatches = { glass: { clear: '#d9eeec', graphite: '#4a5157', bronze: '#a57
   .gz-float{position:absolute;top:12px;background:rgba(255,255,255,.95);color:#17201c;border:0;border-radius:999px;padding:9px 15px;font-size:13px;font-weight:700;text-decoration:none;box-shadow:0 4px 14px rgba(0,0,0,.16);cursor:pointer}
   .gz-back{left:12px}
   .gz-full-btn{right:12px;border-radius:12px;font-size:18px;line-height:1;padding:9px 12px}
-  .gz-slider{position:absolute;left:12px;right:12px;bottom:12px;margin:0 auto;max-width:460px;display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.94);color:#064b32;border:1px solid #cfe9da;border-radius:14px;padding:10px 14px;font-size:14px;font-weight:700;box-shadow:0 6px 18px rgba(6,75,50,.18)}
+  .gz-slider{position:absolute;left:12px;right:12px;bottom:12px;margin:0 auto;max-width:460px;display:grid;gap:2px;background:rgba(255,255,255,.94);color:#064b32;border:1px solid #cfe9da;border-radius:14px;padding:10px 14px;font-size:14px;font-weight:700;box-shadow:0 6px 18px rgba(6,75,50,.18)}
+  .gz-slider label{display:flex;align-items:center;gap:12px}
+  .gz-slider label[hidden],.gz-slider.is-still,.gz-slider[hidden]{display:none}
+  .gz-slider [data-open-name]{min-width:76px}
+  .gz-frame-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px;font-size:13px;font-weight:600}
   .gz-slider input{flex:1;min-width:0;accent-color:#07583a;height:26px}
   .gz-slider output{min-width:42px;text-align:right}
   .gz-views{display:flex;gap:6px;margin-top:10px;overflow-x:auto;scrollbar-width:none}

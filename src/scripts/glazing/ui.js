@@ -1,5 +1,5 @@
 /** Wires the controls of GlazingConfigurator.astro to the model, the drawing and the 3D scene. */
-import { lockFamily, lockOf, locksFor, usdOf, project, getSystem, SHAPES, ENVIRONMENTS, standardColor, isStandardColor } from './model.js';
+import { DEFAULT_FRAME, FRAME_SIDES, frameOf, lockFamily, lockOf, locksFor, usdOf, project, getSystem, SHAPES, ENVIRONMENTS, standardColor, isStandardColor } from './model.js';
 import { glassSheet } from './glass.js';
 import { drawingSvg } from './drawing.js';
 import { encodeShort, decode, decodeShort } from './link.js';
@@ -56,7 +56,8 @@ function init(root) {
   const systemOptions = [...$('[data-system]').options];
   let result;
   let scene = null;
-  let open = 0;
+  /** How far the glazing is opened to each side (0…1). */
+  const open = { left: 0, right: 0 };
 
   const money = (v) => `${v.toLocaleString(locale === 'uk' ? 'uk-UA' : 'ru-UA')} грн`;
   const current = () => result.walls.find((w) => w.id === edit);
@@ -71,7 +72,10 @@ function init(root) {
     parts.push(`${w.width} × ${result.height} мм`);
     if (w.type === 'sliding' || w.type === 'folding') parts.push(`${T.sashes}: ${w.sashes}`, T.openings[w.opening]);
     if (w.type === 'guillotine') parts.push(`${T.modules}: ${w.sashes}`);
-    if (w.type === 'fixed') parts.push(`${T.paneCount}: ${w.sashes}`);
+    if (w.type === 'fixed') {
+      const frame = frameOf(w.frame);
+      parts.push(`${T.paneCount}: ${w.sashes}`, `${T.frameWord}: ${FRAME_SIDES.map((side) => `${T.frameSides[side].toLowerCase()} 20×${frame[side]}`).join(', ')}`);
+    }
     return parts.join(', ');
   };
 
@@ -126,6 +130,7 @@ function init(root) {
       Object.assign(state.walls[w.id], { system: w.system, width: w.width });
       if (w.type !== 'none') state.walls[w.id].sashes = w.sashes;
       if (w.type === 'sliding' || w.type === 'folding') state.walls[w.id].opening = w.opening;
+      if (w.type === 'fixed') state.walls[w.id].frame = w.frame;
     }
     const w = current();
     lastSystem[w.type] = w.system;
@@ -143,6 +148,17 @@ function init(root) {
     }
     select.value = w.system;
     $('[data-system-block]').hidden = w.type === 'fixed' || w.type === 'none';
+    $('[data-frame-block]').hidden = w.type !== 'fixed';
+    if (w.type === 'fixed') {
+      const frame = frameOf(w.frame);
+      $$('[data-frame]').forEach((b) => b.setAttribute('aria-pressed', String(frame[b.dataset.frame] === Number(b.dataset.size))));
+    }
+    // Sliding sashes go either way: a slider for each. Fixed glazing has nothing to open.
+    const sliding = result.walls.some((x) => x.type === 'sliding');
+    $('[data-overlay]').classList.toggle('is-still', !result.walls.some((x) => ['sliding', 'folding', 'guillotine'].includes(x.type)));
+    $('[data-open-row="right"]').hidden = !sliding;
+    $$('[data-open-name]').forEach((el, i) => { el.textContent = sliding ? [T.openLeft, T.openRight][i] : T.opening; });
+    if (!sliding && open.right) showOpen({ left: Math.max(open.left, open.right), right: 0 });
     $('[data-facts]').textContent = [
       `${T.height.split(',')[0]} ≤ ${system.maxHeight} ${T.sill}`,
       // Over 12 mm it is an insulated glass unit, not one pane.
@@ -253,10 +269,18 @@ function init(root) {
     if (fromUser && (location.search || location.pathname !== base)) history.replaceState(null, '', base);
   };
 
-  const showOpen = (value) => {
-    open = value;
-    $('[data-open]').value = Math.round(value * 100);
-    $('[data-open-value]').textContent = `${Math.round(value * 100)}%`;
+  const showOpen = (next) => {
+    Object.assign(open, next);
+    for (const side of ['left', 'right']) {
+      $(`[data-open="${side}"]`).value = Math.round(open[side] * 100);
+      $(`[data-open-value="${side}"]`).textContent = `${Math.round(open[side] * 100)}%`;
+    }
+  };
+  /** Opens to one side. Only a wall parting from the centre can be open to both at once. */
+  const openTo = (side, value, animate) => {
+    const oneWay = result.walls.some((w) => w.type === 'sliding' && w.opening !== 'center');
+    showOpen({ [side]: value, ...(oneWay && value ? { [side === 'left' ? 'right' : 'left']: 0 } : {}) });
+    scene?.setOpen(open, animate);
   };
 
   root.addEventListener('click', (event) => {
@@ -282,6 +306,11 @@ function init(root) {
       if (d.set === 'color') colorPicked = true;
     }
     else if (d.wall) edit = d.wall;
+    else if (d.frame) {
+      const bit = 1 << FRAME_SIDES.indexOf(d.frame);
+      const frame = target.frame ?? DEFAULT_FRAME;
+      target.frame = d.size === '36' ? frame | bit : frame & ~bit;
+    }
     else if (d.count) {
       const { sashes, options } = current();
       // Sliding sashes step through the allowed layouts, other types one by one.
@@ -305,10 +334,7 @@ function init(root) {
     render();
   });
 
-  $('[data-open]').addEventListener('input', (e) => {
-    showOpen(Number(e.target.value) / 100);
-    scene?.setOpen(open, false);
-  });
+  $$('[data-open]').forEach((input) => input.addEventListener('input', () => openTo(input.dataset.open, Number(input.value) / 100, false)));
   $('[data-system]').addEventListener('change', (e) => { state.walls[edit].system = e.target.value; render(); });
   $$('[data-install]').forEach((box) => box.addEventListener('change', (e) => { state.installation = e.target.checked; render(); }));
   $$('[data-sizes]').forEach((r) => r.addEventListener('change', () => render()));
@@ -679,9 +705,9 @@ function init(root) {
   import('./scene.js').then(async ({ createScene }) => {
     const host = $('[data-canvas]');
     scene = await createScene(host, {
-      onSashTap: () => {
-        showOpen(open > 0.5 ? 0 : 1);
-        scene.setOpen(open);
+      onSashTap: (side) => {
+        const to = result.walls.some((w) => w.type === 'sliding') ? side : 'left';
+        openTo(to, open[to] > 0.5 ? 0 : 1);
       }
     });
     $('[data-loading]').remove();

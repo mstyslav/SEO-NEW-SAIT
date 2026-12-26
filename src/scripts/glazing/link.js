@@ -4,7 +4,7 @@
  * (system, width x sashes, `c`/`r` opening) - glass/colour/handle only when not the default.
  * These codes live in links already sent to customers: add new ones, never change or reuse.
  */
-import { SHAPES } from './model.js';
+import { DEFAULT_FRAME, SHAPES } from './model.js';
 
 const SHAPE = { straight: 's', left: 'l', right: 'r', u: 'u', box: 'b' };
 const SYSTEM = {
@@ -54,6 +54,9 @@ export function encodeShort(state) {
   }
   put(extras.some(Boolean) ? 1 : 0, 1);
   if (extras.some(Boolean)) extras.forEach((index) => put(index, 3));
+  // Frames of fixed walls, only when one differs from the usual: links sent before end here.
+  const frames = SHAPES[state.shape].map((id) => state.walls[id]).filter((w) => w.system === 'fixed').map((w) => w.frame ?? DEFAULT_FRAME);
+  if (frames.some((frame) => frame !== DEFAULT_FRAME)) frames.forEach((frame) => put(frame, 4));
   let code = '';
   for (; n > 0n; n /= 62n) code = ABC[Number(n % 62n)] + code;
   return code;
@@ -94,6 +97,8 @@ export function decodeShort(code) {
     }
   }
   if (state.stopper === 'long') state.stopper = 'set';
+  const fixed = SHAPES[shape].map((id) => state.walls[id]).filter((w) => w.system === 'fixed');
+  if (at < bits.length && bits.length - at === 4 * fixed.length) for (const w of fixed) w.frame = take(4);
   return at === bits.length ? state : null;
 }
 
@@ -101,7 +106,8 @@ export function encode(state) {
   const head = SHAPE[state.shape] + (state.env === 'interior' ? 'i' : '') + (state.installation ? 'm' : '');
   const walls = SHAPES[state.shape].map((id) => {
     const w = state.walls[id];
-    return `${SYSTEM[w.system]}${w.width}x${w.sashes}${OPENING[w.opening] ?? ''}`;
+    const frame = w.system === 'fixed' && (w.frame ?? DEFAULT_FRAME) !== DEFAULT_FRAME ? `f${w.frame}` : '';
+    return `${SYSTEM[w.system]}${w.width}x${w.sashes}${OPENING[w.opening] ?? ''}${frame}`;
   });
   const extras = Object.entries(EXTRAS)
     .filter(([field, [, values]]) => values.indexOf(state[field]) > 0)
@@ -119,10 +125,10 @@ export function decode(code) {
     ...Object.fromEntries(Object.entries(EXTRAS).map(([field, [, values]]) => [field, values[0]]))
   };
   for (const [i, id] of SHAPES[shape].entries()) {
-    const match = /^([a-z]{2})(\d+)x(\d+)([cr]?)$/.exec(parts[i]);
+    const match = /^([a-z]{2})(\d+)x(\d+)([cr]?)(?:f(\d+))?$/.exec(parts[i]);
     const system = match && keyOf(SYSTEM, match[1]);
     if (!system) return null;
-    state.walls[id] = { system, width: Number(match[2]), sashes: Number(match[3]), opening: keyOf(OPENING, match[4]) };
+    state.walls[id] = { system, width: Number(match[2]), sashes: Number(match[3]), opening: keyOf(OPENING, match[4]), ...(match[5] ? { frame: Number(match[5]) } : {}) };
   }
   for (const part of parts.slice(SHAPES[shape].length)) {
     const found = Object.entries(EXTRAS).find(([, [letter]]) => letter === part[0]);
