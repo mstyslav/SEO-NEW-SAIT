@@ -553,7 +553,14 @@ const swatches = { glass: { clear: '#d9eeec', graphite: '#4a5157', bronze: '#a57
   .gz-offer-supplier{margin-top:10px!important;font-weight:700;border-bottom:1px solid #9aa8a1;padding-bottom:4px!important}
   .gz-offer-small{font-size:9.5px;line-height:1.35;color:#3f4a45}
   .gz-offer-small p{margin:0 0 2px!important}
-  #gz-print .gz-offer-render{display:block;width:100%;border-radius:8px;margin-top:10px}
+  /* The scheme page is one A4 sheet by rule: drawings keep their size, two in a row for several
+     walls, and the picture gets a frame of exactly the room that is left, shown whole inside it. */
+  #gz-print .is-scheme .gz-offer-fit{display:flex;flex-direction:column;height:100%}
+  #gz-print .is-scheme .gz-offer-fit>*{flex:none}
+  #gz-print .gz-offer-scheme.is-many{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 14px}
+  #gz-print .gz-offer-scheme.is-many figure{margin:0}
+  #gz-print .gz-offer-scheme.is-many svg{max-height:190px}
+  #gz-print .is-scheme .gz-offer-fit>.gz-offer-render{display:block;flex:1 1 0;min-height:0;width:100%;object-fit:contain;margin-top:10px}
   #gz-print .gz-glass{width:100%;border-collapse:collapse;font-size:11.5px;margin:6px 0}
   #gz-print .gz-glass th,#gz-print .gz-glass td{border:1px solid #9aa8a1;padding:4px 6px;text-align:left;vertical-align:top}
   #gz-print .gz-glass{table-layout:fixed}

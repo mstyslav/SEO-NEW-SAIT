@@ -1664,8 +1664,12 @@ export async function createScene(host, { onSashTap } = {}) {
       stopRefining();
       hideStill();
       renderer.setPixelRatio(1);
-      renderer.setSize(1600, 1000, false);
-      camera.aspect = 1.6;
+      // A photo view is taken in the shape it has on the screen: the client gets the picture they
+      // saw, and no other photograph has to load first.
+      const [wide, high] = view === 'angle' && photoOf() && size.x && size.y
+        ? [1200, Math.round((1200 * size.y) / size.x)] : [1600, 1000];
+      renderer.setSize(wide, high, false);
+      camera.aspect = wide / high;
       camera.updateProjectionMatrix();
       setView(view, false);
       cull();

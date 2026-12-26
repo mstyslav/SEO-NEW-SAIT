@@ -628,12 +628,12 @@ function init(root) {
         <tr><td colspan="2" class="gz-offer-valid">${O.valid}</td></tr></table>
       `, 'is-blank is-first')}
       ${page(`
-        <h2>${O.scheme}</h2><div class="gz-offer-scheme">${drawings()}</div>
+        <h2>${O.scheme}</h2><div class="gz-offer-scheme${result.walls.length > 1 ? ' is-many' : ''}">${drawings()}</div>
         ${render}
         <p class="gz-offer-remarks">${O.remarks}:</p>
         <p class="gz-offer-agreed">${O.agreed}</p>
         ${signature(O.approve)}
-      `)}
+      `, 'is-scheme')}
       ${joints ? page(`
         <h2>${O.fittings}</h2><div class="gz-offer-products">${products}</div>
         <h2>${T.nodesTitle}</h2><div class="gz-offer-nodes">${joints}</div><p class="gz-offer-small">${T.nodesNote}</p>
