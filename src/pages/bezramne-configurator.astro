@@ -34,7 +34,11 @@ const seo = seoAll[locale].frameless;
   .config-body{background:#fff}
   .config-demo-hero .eyebrow{color:#97d9b4!important}
   @media (max-width:900px){
-    .config-demo-hero{padding:8px 0}
+    /* A lower site header here, so that the picture starts higher. */
+    :global(.sg-header .sg-nav){min-height:60px!important;height:60px}
+    :global(.sg-header .brand-logo){height:48px!important}
+    :global(.sg-header .brand-logo img){height:48px!important;width:auto!important}
+    .config-demo-hero{padding:6px 0}
     .config-demo-hero .eyebrow{display:none}
     .config-demo-hero h1{font-size:19px!important;line-height:1.2!important;margin:0!important}
     .config-demo-hero p{display:none}

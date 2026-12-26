@@ -188,9 +188,8 @@ function init(root) {
     // Sliding sashes go either way: a slider for each. Fixed glazing has nothing to open.
     const sliding = result.walls.some((x) => x.type === 'sliding');
     $('[data-overlay]').classList.toggle('is-still', !result.walls.some((x) => ['sliding', 'folding', 'guillotine'].includes(x.type)));
-    $('[data-open-row="right"]').hidden = !sliding;
-    $$('[data-open-name]').forEach((el, i) => { el.textContent = sliding ? [T.openLeft, T.openRight][i] : T.opening; });
-    if (!sliding && open.right) showOpen({ left: Math.max(open.left, open.right), right: 0 });
+    $('[data-open]').min = sliding ? -100 : 0;
+    showOpen(sliding ? {} : { left: Math.max(open.left, open.right), right: 0 });
     $('[data-facts]').textContent = [
       `${T.height.split(',')[0]} ≤ ${system.maxHeight} ${T.sill}`,
       // Over 12 mm it is an insulated glass unit, not one pane.
@@ -303,15 +302,21 @@ function init(root) {
 
   const showOpen = (next) => {
     Object.assign(open, next);
-    for (const side of ['left', 'right']) {
-      $(`[data-open="${side}"]`).value = Math.round(open[side] * 100);
-      $(`[data-open-value="${side}"]`).textContent = `${Math.round(open[side] * 100)}%`;
-    }
+    const input = $('[data-open]');
+    const min = Number(input.min);
+    // With a middle the thumb stands left or right of it; without one it just runs from the left.
+    const value = Math.round((min < 0 ? open.right - open.left : open.left) * 100);
+    input.value = value;
+    const at = (v) => `${((v - min) / (100 - min)) * 100}%`;
+    input.style.setProperty('--from', at(Math.min(0, value)));
+    input.style.setProperty('--to', at(Math.max(0, value)));
+    input.setAttribute('aria-valuetext', `${min < 0 && value ? (value < 0 ? T.openLeft : T.openRight) : T.opening} ${Math.abs(value)}%`);
+    $('[data-open-name="left"]').textContent = min < 0 ? T.openLeft : T.opening;
+    $('[data-open-name="right"]').textContent = min < 0 ? T.openRight : `${value}%`;
   };
-  /** Opens to one side. Only a wall parting from the centre can be open to both at once. */
+  /** Opens to one side, closing the other. */
   const openTo = (side, value, animate) => {
-    const oneWay = result.walls.some((w) => w.type === 'sliding' && w.opening !== 'center');
-    showOpen({ [side]: value, ...(oneWay && value ? { [side === 'left' ? 'right' : 'left']: 0 } : {}) });
+    showOpen({ left: 0, right: 0, [side]: value });
     scene?.setOpen(open, animate);
   };
 
@@ -366,7 +371,10 @@ function init(root) {
     render();
   });
 
-  $$('[data-open]').forEach((input) => input.addEventListener('input', () => openTo(input.dataset.open, Number(input.value) / 100, false)));
+  $('[data-open]').addEventListener('input', (e) => {
+    const value = Number(e.target.value) / 100;
+    openTo(Number(e.target.min) < 0 && value > 0 ? 'right' : 'left', Math.abs(value), false);
+  });
   $('[data-system]').addEventListener('change', (e) => { state.walls[edit].system = e.target.value; render(); });
   $$('[data-install]').forEach((box) => box.addEventListener('change', (e) => { state.installation = e.target.checked; render(); }));
   $$('[data-sizes]').forEach((r) => r.addEventListener('change', () => render()));

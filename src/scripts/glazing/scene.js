@@ -425,7 +425,9 @@ export async function createScene(host, { onSashTap } = {}) {
     const behind = () => ['left', 'right'].filter((side) => openAmount[side] !== openTarget[side]);
     if (behind().length) {
       const step = 0.016;
-      for (const side of behind()) {
+      // Whatever is open closes first, then the other side starts.
+      const closing = behind().filter((side) => openTarget[side] < openAmount[side]);
+      for (const side of closing.length ? closing : behind()) {
         const [at, to] = [openAmount[side], openTarget[side]];
         openAmount[side] = to > at ? Math.min(to, at + step) : Math.max(to, at - step);
       }
