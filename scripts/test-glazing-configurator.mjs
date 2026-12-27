@@ -52,6 +52,18 @@ const walls = { front: wall('sliding-next', 5000), left: wall('tiara-max', 3000)
 const l = project({ shape: 'left', height: 2500, installation: true, walls }, rates);
 assert.deepEqual([l.priced, l.totalUah, l.areaM2], [true, 252511, 20]);
 assert.equal(project({ shape: 'right', height: 2500, installation: true, walls }, rates).totalUah, 162803, 'open wall costs nothing');
+// Owner 2026-12-27: sashes gather away from a corner. L and П walls; an open neighbour is no corner.
+const moving = (system, width = 5000) => ({ system, width, opening: 'center' });
+const around = { front: moving('sliding-next'), left: moving('sliding-next', 3000), right: moving('sliding-next', 3000), back: moving('sliding-next') };
+const ends = (shape, walls = around) => project({ shape, height: 2500, walls }, rates).walls.map((w) => w.park ?? w.opening);
+assert.deepEqual(ends('straight'), ['center']);
+assert.deepEqual(ends('left'), ['right', 'left']);
+assert.deepEqual(ends('right'), ['left', 'right']);
+assert.deepEqual(ends('u'), ['center', 'left', 'right'], 'the front of a П has two corners: the visitor chooses');
+assert.deepEqual(ends('left', { ...around, left: moving('none', 3000) }), ['center', 'center']);
+assert.deepEqual(ends('left', { ...around, front: moving('atrium'), left: moving('tiara-max', 3000) }), ['right', 'left']);
+// Too wide for one stack: the opening from the centre stays, it is the only one that can be built.
+assert.deepEqual(ends('left', { ...around, front: moving('sliding-next', 8000) }), ['center', 'left']);
 // Fixed glazing: its own m² rate, no system multiplier; installation as everywhere.
 const pane = price(normalize({ system: 'fixed', width: 5000, height: 2500 }), { installation: true }, { ...rates, fixedUsdM2: 130, usdRateUah: 45.5, installationUsdM2: 70, installationRateUah: 45.5 });
 assert.deepEqual([pane.productUah, pane.installationUah, pane.totalUah], [73938, 39813, 113751]);

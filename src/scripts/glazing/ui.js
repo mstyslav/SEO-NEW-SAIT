@@ -185,8 +185,8 @@ function init(root) {
       const frame = frameOf(w.frame);
       $$('[data-frame]').forEach((b) => b.setAttribute('aria-pressed', String(frame[b.dataset.frame] === Number(b.dataset.size))));
     }
-    // Sliding sashes go either way: a slider for each. Fixed glazing has nothing to open.
-    const sliding = result.walls.some((x) => x.type === 'sliding');
+    // A left / right slider while some sliding wall can go either way; walls with a corner cannot.
+    const sliding = result.walls.some((x) => x.type === 'sliding' && !x.park);
     $('[data-overlay]').classList.toggle('is-still', !result.walls.some((x) => ['sliding', 'folding', 'guillotine'].includes(x.type)));
     $('[data-open]').min = sliding ? -100 : 0;
     showOpen(sliding ? {} : { left: Math.max(open.left, open.right), right: 0 });
@@ -207,8 +207,9 @@ function init(root) {
     });
     // Why a sliding side is greyed out, next to the buttons themselves.
     const why = $('[data-side-why]');
-    why.hidden = w.type !== 'sliding' || w.openings.length === 3;
-    if (!why.hidden) {
+    why.hidden = !w.park && (w.type !== 'sliding' || w.openings.length === 3);
+    if (w.park) why.textContent = T.atWall;
+    else if (!why.hidden) {
       const leaf = slidingLeaf(system);
       why.textContent = (w.openings.includes('left') ? T.noCenter : T.noSide)
         .replace('{system}', system.name).replace('{leaf}', leaf).replace('{max}', 5 * leaf);
@@ -773,7 +774,7 @@ function init(root) {
     const host = $('[data-canvas]');
     scene = await createScene(host, {
       onSashTap: (side) => {
-        const to = result.walls.some((w) => w.type === 'sliding') ? side : 'left';
+        const to = result.walls.some((w) => w.type === 'sliding' && !w.park) ? side : 'left';
         openTo(to, open[to] > 0.5 ? 0 : 1);
       }
     });

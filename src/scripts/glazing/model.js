@@ -137,6 +137,19 @@ export function foldingLeaves({ system, width, sashes, opening }) {
   return leaves.sort((a, b) => a.from - b.from);
 }
 
+/** The wall each end of a wall meets, the wall seen from outside. */
+const NEIGHBOURS = { front: { left: 'left', right: 'right' }, left: { left: 'back', right: 'front' }, right: { left: 'front', right: 'back' }, back: { left: 'right', right: 'left' } };
+/**
+ * Owner rule 2026-12-27: sashes never gather at a corner. A wall with a corner at one end only
+ * collects them at its other end, by the house wall or the jamb. With corners at both ends (the
+ * front of a П, four walls) or none, the visitor chooses.
+ */
+export function parkOf(id, ids, walls) {
+  const corner = (end) => ids.includes(NEIGHBOURS[id][end]) && walls[NEIGHBOURS[id][end]].system !== 'none';
+  if (corner('left') === corner('right')) return undefined;
+  return corner('left') ? 'right' : 'left';
+}
+
 /** Turns any user / URL input into a buildable configuration. `notes` lists what had to change. */
 export function normalize(input) {
   const system = getSystem(input.system);
@@ -159,6 +172,15 @@ export function normalize(input) {
   let options = null;
   let layouts = null;
   let openings = OPENINGS;
+  // `input.park`: the only end this wall's sashes may gather at. A wall too wide for one stack keeps
+  // the opening from the centre, the only one that can be built.
+  let park;
+  const parkAt = (end) => {
+    if (!end || !openings.includes(end)) return;
+    park = end;
+    openings = [end];
+    opening = end;
+  };
 
   if (system.type === 'none') {
     minSashes = maxSashes = sashes = 0;
@@ -174,11 +196,12 @@ export function normalize(input) {
     const side = fits(SLIDING_SASHES.side);
     const center = fits(SLIDING_SASHES.center);
     openings = OPENINGS.filter((o) => (o === 'center' ? center : side).length);
+    parkAt(input.park);
     if (!openings.includes(opening)) {
       notes.push(opening === 'center' ? 'side' : 'center');
       opening = openings[0];
     }
-    layouts = { side, center };
+    layouts = { side, center: park ? [] : center };
     options = opening === 'center' ? center : side;
     const wanted = toInt(input.sashes, options[0]);
     sashes = options.find((n) => n >= wanted) ?? options.at(-1);
@@ -188,6 +211,7 @@ export function normalize(input) {
     const least = (o) => Math.max(o === 'center' ? rules.centerMin ?? rules.min : rules.min, Math.ceil(width / system.maxSash - halvesOf(rules, o) / 2));
     const most = (o) => Math.min(o === 'center' ? rules.center : rules.side, Math.floor(width / rules.minLeaf - halvesOf(rules, o) / 2));
     openings = OPENINGS.filter((o) => least(o) <= (o === 'center' ? rules.center : rules.side) && (o !== 'center' || least(o) <= most(o)));
+    parkAt(input.park);
     if (!openings.includes(opening)) {
       notes.push(opening !== 'center' ? 'center' : 'side');
       opening = openings[0];
@@ -197,6 +221,7 @@ export function normalize(input) {
     const wanted = toInt(input.sashes, Math.round(width / ((rules.minLeaf + system.maxSash) / 2) - halvesOf(rules, opening) / 2));
     sashes = clamp(wanted, minSashes, maxSashes);
   } else {
+    parkAt(input.park);
     minSashes = Math.max(2, Math.ceil(width / system.maxSash));
     maxSashes = Math.max(minSashes, Math.min(MAX_SASHES, Math.floor(width / MIN_SASH)));
     const wanted = toInt(input.sashes, Math.max(minSashes, Math.min(maxSashes, Math.round(width / Math.min(1000, system.maxSash)))));
@@ -219,6 +244,7 @@ export function normalize(input) {
     options,
     layouts,
     openings,
+    park,
     sashWidth: sashes ? Math.round(width / (sashes + (rules ? halvesOf(rules, opening) / 2 : 0))) : 0,
     opening,
     tracks,
@@ -354,7 +380,7 @@ export function project(state, rates) {
   // Opposite walls of one footprint have one length.
   const same = { back: 'front', right: ids.includes('left') ? 'left' : 'right' };
   const walls = ids.map((id) => {
-    const config = normalize({ ...state.walls[id], width: state.walls[same[id] ?? id].width, height });
+    const config = normalize({ ...state.walls[id], width: state.walls[same[id] ?? id].width, height, park: parkOf(id, ids, state.walls) });
     return { id, ...config, price: price(config, state, rates) };
   });
   const priced = walls.every((w) => w.price.priced);

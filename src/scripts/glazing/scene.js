@@ -1381,7 +1381,7 @@ export async function createScene(host, { onSashTap } = {}) {
 
       g.position.set(x, H / 2, z);
       group.add(g);
-      list.push({ group: g, type: wall.type, x, z, order, index: i, side, sw: lw, count, W, fold, momentum: wall.system === 'momentum', center: wall.opening === 'center' });
+      list.push({ group: g, type: wall.type, x, z, order, index: i, side, sw: lw, count, W, fold, momentum: wall.system === 'momentum', center: wall.opening === 'center', park: wall.park });
     }
     return { group, list };
   };
@@ -1439,8 +1439,9 @@ export async function createScene(host, { onSashTap } = {}) {
       } else if (s.type === 'sliding') {
         // From the centre each half answers to its own side; otherwise the whole stack goes
         // to the side asked for, the sash at that end staying in front.
-        const toLeft = s.center ? s.side > 0 : openAmount.left >= openAmount.right;
-        const open = openAmount[toLeft ? 'left' : 'right'];
+        // A wall with a corner opens only away from it, whichever way the slider went.
+        const toLeft = s.park ? s.park === 'left' : s.center ? s.side > 0 : openAmount.left >= openAmount.right;
+        const open = s.park ? amount : openAmount[toLeft ? 'left' : 'right'];
         const rank = s.center ? s.order : toLeft ? s.index : s.count - 1 - s.index;
         const parked = (toLeft ? 1 : -1) * (-s.W / 2 + s.sw / 2 + rank * 0.025);
         s.group.position.x = s.x + (parked - s.x) * ease(open);
