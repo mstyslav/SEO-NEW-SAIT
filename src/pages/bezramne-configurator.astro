@@ -4,7 +4,6 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import GlazingConfigurator from '../components/configurator/GlazingConfigurator.astro';
-import labelsAll from '../i18n/configurator-labels.json';
 import uiAll from '../i18n/configurator-ui.json';
 import '../styles/configurator.css';
 import seoAll from '../i18n/configurator-seo.json';
@@ -18,7 +17,7 @@ const seo = seoAll[locale].frameless;
     <section class="config-demo-hero">
       <div class="container">
         <p class="eyebrow">Space Glass Configurator</p>
-        <h1>{labelsAll[locale].frameless}</h1>
+        <h1>Конфігуратор безрамного скління</h1>
         <p>{uiAll[locale].configureText}</p>
       </div>
     </section>
