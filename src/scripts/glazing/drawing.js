@@ -17,9 +17,9 @@ export function drawingSvg(cfg, emptyText = '', fixators = null) {
     for (const d of [-0.45, 0.45]) line(x2, y2, x2 - head * Math.cos(a + d), y2 - head * Math.sin(a + d));
   };
 
-  /** A red cross on a part that does not move. */
+  /** A cross on a part that does not move, drawn like the arrows. */
   const cross = (x, y, half) => {
-    for (const d of [-1, 1]) out.push(`<line class="fixed" x1="${x - half}" y1="${y - d * half}" x2="${x + half}" y2="${y + d * half}" stroke="#c0392b" stroke-width="${u * 0.6}" stroke-linecap="round"/>`);
+    for (const d of [-1, 1]) line(x - half, y - d * half, x + half, y + d * half, 'class="fixed"');
   };
 
   if (type === 'none') {

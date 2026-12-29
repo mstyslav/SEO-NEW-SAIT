@@ -158,7 +158,22 @@ function init(root) {
   ];
 
   const render = (fromUser = true) => {
-    if (state.env === 'interior' && state.shape === 'box') state.shape = 'u';
+    // A room has no fourth glazed wall; nor does a balcony, which stands against the house.
+    if ((state.env === 'interior' || state.env === 'balcony') && state.shape === 'box') state.shape = 'u';
+    // Balconies take folding, guillotine and fixed glazing only (owner 2026-12-29). A sliding
+    // wall waits aside and comes back with the terrace or the interior.
+    for (const target of Object.values(state.walls)) {
+      const type = getSystem(target.system).type;
+      if (state.env === 'balcony') {
+        if (type !== 'sliding') continue;
+        target.away = { system: target.system, sashes: target.sashes, opening: target.opening };
+        target.system = 'tiara-max';
+        delete target.sashes;
+      } else if (target.away) {
+        Object.assign(target, target.away);
+        delete target.away;
+      }
+    }
     if (!SHAPES[state.shape].includes(edit)) edit = 'front';
     // Installation is always calculated, so its price can be shown next to the checkbox;
     // it joins the total only when the visitor ticks it.
@@ -233,7 +248,8 @@ function init(root) {
       why.textContent = (noCentre ? T.noCenter : T.noSide)
         .replace('{system}', system.name).replace('{leaf}', leaf).replace('{max}', 5 * leaf);
     }
-    $('[data-set="shape"][data-value="box"]').hidden = state.env === 'interior';
+    $('[data-set="shape"][data-value="box"]').hidden = state.env !== 'terrace';
+    $('[data-set="type"][data-value="sliding"]').hidden = state.env === 'balcony';
     $('[data-wall-block]').hidden = result.walls.length < 2;
     $$('[data-wall]').forEach((b) => {
       b.hidden = !SHAPES[state.shape].includes(b.dataset.wall);
@@ -401,6 +417,7 @@ function init(root) {
       else if (target.opening === 'center') target.opening = 'left';
     }
     else if (d.set === 'type') {
+      delete target.away;
       // Sections of a guillotine or of fixed glazing are counted afresh, not taken from the sashes.
       if (['fixed', 'guillotine'].includes(d.value) && current().type !== d.value) delete target.sashes;
       target.system = lastSystem[d.value];
@@ -453,7 +470,7 @@ function init(root) {
     showOpen({ [half.dataset.openHalf]: Number(half.value) / 100 });
     scene?.setOpen(open, false);
   }));
-  $('[data-system]').addEventListener('change', (e) => { state.walls[edit].system = e.target.value; render(); });
+  $('[data-system]').addEventListener('change', (e) => { state.walls[edit].system = e.target.value; delete state.walls[edit].away; render(); });
   $$('[data-install]').forEach((box) => box.addEventListener('change', (e) => { state.installation = e.target.checked; render(); }));
   $$('[data-sizes]').forEach((r) => r.addEventListener('change', () => render()));
   // Every opening keeps its own width and height.

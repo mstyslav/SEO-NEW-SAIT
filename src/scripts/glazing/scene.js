@@ -937,13 +937,22 @@ export async function createScene(host, { onSashTap } = {}) {
     const pane = std(0x31475a, 0.06, { metalness: 0.75, emissive: new Color(0xffb46a), emissiveIntensity: evening ? 0.12 : 0 });
     const floorH = H + 0.295;
     const span = W / 2 + 0.16;
-    const reach = span + 1.25;
+    const reach = span + 6.5;
     const back = -D - 0.14;
-    // Our own floor, the slab under it and the one above.
+    const front = 0.2;
+    const deep = front - back;
+    const middle = (front + back) / 2;
+    const clear = std(0xbfd6de, 0.05, { metalness: 0.3, transparent: true, opacity: 0.28, depthWrite: false });
+    // Our own floor, the slab under it and the one above, which is the neighbours' balcony.
     environment.add(floor(2 * span, D + 0.3, surface('deck', 2 * span, D + 0.3, 1.8, { roughness: 0.5 }), 0, -D / 2 + 0.05));
-    for (const level of [0, 1]) {
+    for (const level of [-1, 0, 1, 2]) {
       const y = level * floorH - 0.15;
-      environment.add(box(2 * reach, 0.28, D + 0.55, stone, 0, y, -D / 2 - 0.06), box(2 * reach, 0.04, 0.03, dark, 0, y + 0.13, 0.215), box(2 * reach - 0.1, 0.018, 0.02, warm, 0, y - 0.14, 0.2));
+      environment.add(box(2 * span + 0.2, 0.28, deep + 0.1, stone, 0, y, middle), box(2 * span + 0.2, 0.04, 0.03, dark, 0, y + 0.13, front + 0.055));
+      if (level === 0 || level === 1) environment.add(box(2 * span, 0.018, 0.02, warm, 0, y - 0.14, front + 0.02));
+      if (level === 0) continue;
+      // Glass railings of the balconies above and below, on three sides.
+      environment.add(box(2 * span + 0.2, 0.045, 0.05, dark, 0, y + 1.2, front), box(2 * span + 0.1, 1.0, 0.012, clear, 0, y + 0.66, front));
+      for (const dir of [-1, 1]) environment.add(box(0.05, 0.045, deep, dark, dir * (span + 0.08), y + 1.2, middle), box(0.012, 1.0, deep, clear, dir * (span + 0.07), y + 0.66, middle), box(0.04, 1.06, 0.04, dark, dir * (span + 0.08), y + 0.67, front));
     }
     for (let i = -1; i <= 1; i++) environment.add(cylinder(0.045, 0.045, 0.012, warm, i * W * 0.3, H + 0.005, -0.45));
     // Side walls of the balcony where that side is not glazed; slim posts in the corners where it is.
@@ -953,17 +962,21 @@ export async function createScene(host, { onSashTap } = {}) {
         for (const z of [0, -D]) environment.add(box(0.13, H + 0.04, 0.13, dark, dir * (W / 2 + 0.085), H / 2, z));
       } else part((c) => c.x * dir < Math.abs(x), box(0.3, H + 0.04, D + 0.2, stone, x, H / 2, -D / 2 - 0.02), box(0.04, 0.5, 0.06, warm, x, H * 0.66, 0.11));
     }
-    // The floors above and below: their windows and glass railings.
-    for (const level of [-1, 1]) {
+    // The front of the house behind the balconies, down to the street.
+    const low = -26;
+    const high = 3 * floorH;
+    const house = [box(2 * reach, high - low, 0.1, stone, 0, (high + low) / 2, back - 0.2)];
+    for (let level = -7; level <= 2; level++) {
       const y = level * floorH;
-      const wall = [box(2 * reach, floorH - 0.28, 0.12, stone, 0, y + (floorH - 0.28) / 2, back - 0.1)];
-      for (let x = -reach + 0.75; x < reach - 0.4; x += 1.45) wall.push(box(1.15, H - 0.2, 0.03, pane, x, y + H / 2, back - 0.025), box(0.04, H - 0.2, 0.05, dark, x, y + H / 2, back - 0.01));
-      part((c) => c.z > back, ...wall);
-      const rail = [box(2 * reach, 0.04, 0.05, dark, 0, y + 1.05, 0.18)];
-      for (let x = -reach + 0.02; x <= reach; x += (2 * reach - 0.04) / 4) rail.push(box(0.03, 1.05, 0.03, dark, x, y + 0.52, 0.18));
-      if (level > 0) continue;
-      part(() => true, ...rail);
+      house.push(box(2 * reach, 0.1, 0.06, dark, 0, y - 0.15, back - 0.12));
+      for (let x = -reach + 0.9; x < reach - 0.6; x += 1.55) {
+        if (Math.abs(x) < span + 0.55) continue;
+        house.push(box(1.15, H - 0.35, 0.03, pane, x, y + H / 2, back - 0.13), box(0.04, H - 0.35, 0.04, dark, x, y + H / 2, back - 0.11));
+      }
+      // Doors onto the other balconies.
+      if (level !== 0) house.push(box(Math.min(W - 0.6, 2.8), H - 0.35, 0.03, pane, 0, y + H / 2, back - 0.13));
     }
+    part((c) => c.z > back, ...house);
     // The flat behind our glazing: timber wall, lit doors, a lounge.
     if (!has('back')) {
       const door = Math.min(W - 0.6, 2.8);
@@ -1717,7 +1730,9 @@ export async function createScene(host, { onSashTap } = {}) {
     const reach = fit + (sides ? D * 0.55 : 0);
     const inside = state.env === 'interior';
     const views = {
-      angle: at(sides ? (state.shape === 'right' ? 0.34 : -0.34) : -0.16, sides ? 0.3 : 0.08, reach * (inside ? 1 : 1.04)),
+      angle: state.env === 'balcony'
+        ? at(state.shape === 'right' ? 0.42 : -0.42, sides ? 0.24 : 0.1, reach * 1.16)
+        : at(sides ? (state.shape === 'right' ? 0.34 : -0.34) : -0.16, sides ? 0.3 : 0.08, reach * (inside ? 1 : 1.04)),
       outside: at(0, 0.04, reach * 1.1),
       inside: at(Math.PI, 0.04, reach * 1.1),
       side: at(-1.15, 0.2, reach * 1.1),
