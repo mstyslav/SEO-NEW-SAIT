@@ -197,7 +197,15 @@ function init(root) {
     const sliding = result.walls.some((x) => x.type === 'sliding' && !x.park);
     $('[data-overlay]').classList.toggle('is-still', !result.walls.some((x) => ['sliding', 'folding', 'guillotine'].includes(x.type)));
     $('[data-open]').min = sliding ? -100 : 0;
-    showOpen(sliding ? {} : { left: Math.max(open.left, open.right), right: 0 });
+    // Opening from the centre: each half has its own slider, with a gap between them.
+    const split = result.walls.some((x) => (x.type === 'sliding' || x.type === 'folding') && x.opening === 'center');
+    $('[data-overlay]').classList.toggle('is-split', split);
+    // Without it only one side can stand open: keep the one that was open further.
+    if (split) showOpen({});
+    else if (!sliding) showOpen({ left: Math.max(open.left, open.right), right: 0 });
+    else showOpen(open.left && open.right ? { [open.left >= open.right ? 'right' : 'left']: 0 } : {});
+    // Walls already drawn must follow the sliders.
+    scene?.setOpen(open, false);
     $('[data-facts]').textContent = [
       `${T.height.split(',')[0]} ≤ ${system.maxHeight} ${T.sill}`,
       // Over 12 mm it is an insulated glass unit, not one pane.
@@ -360,6 +368,15 @@ function init(root) {
     input.setAttribute('aria-valuetext', `${min < 0 && value ? (value < 0 ? T.openLeft : T.openRight) : T.opening} ${Math.abs(value)}%`);
     $('[data-open-name="left"]').textContent = min < 0 ? T.openLeft : T.opening;
     $('[data-open-name="right"]').textContent = min < 0 ? T.openRight : `${value}%`;
+    if (!$('[data-overlay]').classList.contains('is-split')) return;
+    $('[data-open-name="left"]').textContent = T.openLeft;
+    $('[data-open-name="right"]').textContent = T.openRight;
+    for (const half of $$('[data-open-half]')) {
+      const percent = Math.round(open[half.dataset.openHalf] * 100);
+      half.value = percent;
+      half.style.setProperty('--to', `${percent}%`);
+      half.setAttribute('aria-valuetext', `${percent}%`);
+    }
   };
   /** Opens to one side, closing the other. */
   const openTo = (side, value, animate) => {
@@ -432,6 +449,10 @@ function init(root) {
     const value = Number(e.target.value) / 100;
     openTo(Number(e.target.min) < 0 && value > 0 ? 'right' : 'left', Math.abs(value), false);
   });
+  $$('[data-open-half]').forEach((half) => half.addEventListener('input', () => {
+    showOpen({ [half.dataset.openHalf]: Number(half.value) / 100 });
+    scene?.setOpen(open, false);
+  }));
   $('[data-system]').addEventListener('change', (e) => { state.walls[edit].system = e.target.value; render(); });
   $$('[data-install]').forEach((box) => box.addEventListener('change', (e) => { state.installation = e.target.checked; render(); }));
   $$('[data-sizes]').forEach((r) => r.addEventListener('change', () => render()));
@@ -805,6 +826,10 @@ function init(root) {
     const host = $('[data-canvas]');
     scene = await createScene(host, {
       onSashTap: (side) => {
+        if ($('[data-overlay]').classList.contains('is-split')) {
+          showOpen({ [side]: open[side] > 0.5 ? 0 : 1 });
+          return scene.setOpen(open, true);
+        }
         const to = result.walls.some((w) => w.type === 'sliding' && !w.park) ? side : 'left';
         openTo(to, open[to] > 0.5 ? 0 : 1);
       }

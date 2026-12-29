@@ -176,6 +176,8 @@ const swatches = { glass: { clear: '#d9eeec', graphite: '#4a5157', bronze: '#a57
       <div class="gz-slider" data-overlay>
         <span data-open-name="left">{T.opening}</span>
         <input type="range" min="0" max="100" step="1" value="0" aria-label={T.opening} data-open />
+        <input type="range" min="0" max="100" step="1" value="0" aria-label={T.openLeft} data-open-half="left" />
+        <input type="range" min="0" max="100" step="1" value="0" aria-label={T.openRight} data-open-half="right" />
         <span data-open-name="right">0%</span>
       </div>
     </div>
@@ -407,6 +409,11 @@ const swatches = { glass: { clear: '#d9eeec', graphite: '#4a5157', bronze: '#a57
   /* One thin row. Sliding walls: closed in the middle, the thumb is pulled to the side to open to. */
   .gz-slider{position:absolute;left:8px;right:8px;bottom:6px;margin:0 auto;max-width:520px;display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.86);color:#064b32;border:1px solid #cfe9da;border-radius:999px;padding:1px 12px;font-size:12px;font-weight:700;white-space:nowrap;box-shadow:0 4px 12px rgba(6,75,50,.16)}
   .gz-slider.is-still,.gz-slider[hidden]{display:none}
+  .gz-slider:not(.is-split) input[data-open-half],.gz-slider.is-split input[data-open]{display:none}
+  .gz-slider input[data-open-half="left"]{direction:rtl;margin-right:12px}
+  .gz-slider input[data-open-half="right"]{margin-left:12px}
+  .gz-slider input[data-open-half="left"]::-webkit-slider-runnable-track{background:linear-gradient(270deg,#07583a var(--to),#d5ddd9 var(--to))}
+  .gz-slider input[data-open-half="left"]::-moz-range-track{background:linear-gradient(270deg,#07583a var(--to),#d5ddd9 var(--to))}
   .gz-slider input{flex:1;min-width:0;height:32px;margin:0;background:transparent;-webkit-appearance:none;appearance:none;cursor:pointer;--from:0%;--to:0%}
   .gz-slider input::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,#d5ddd9 var(--from),#07583a var(--from),#07583a var(--to),#d5ddd9 var(--to))}
   .gz-slider input::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;margin-top:-9px;border-radius:50%;background:#07583a;border:3px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.35)}

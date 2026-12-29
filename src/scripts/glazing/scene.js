@@ -1610,6 +1610,8 @@ export async function createScene(host, { onSashTap } = {}) {
     // Folding and guillotine walls have one way to open: either slider drives them.
     const amount = Math.max(openAmount.left, openAmount.right);
     for (const s of sashes) {
+      // From the centre each half of a folding wall answers to its own slider too.
+      const own = s.type === 'folding' && s.center ? openAmount[s.fold.stack > 0 ? 'left' : 'right'] : amount;
       if (s.type === 'guillotine') {
         s.group.position.y = s.base + s.lift * ease(amount);
       } else if (s.type === 'sliding') {
@@ -1626,7 +1628,7 @@ export async function createScene(host, { onSashTap } = {}) {
         const jamb = -stack * s.W / 2;
         if (role === 'door') {
           // The swing door turns on its own jamb, before anything else moves.
-          const p = ease(clamp01(s.momentum ? amount * 4 : amount * count));
+          const p = ease(clamp01(s.momentum ? own * 4 : own * count));
           const turn = (Math.PI / 2) * p;
           const hinge = -s.side * s.W / 2 + s.side * 0.03;
           const arm = s.sw / 2 - 0.03;
@@ -1635,7 +1637,7 @@ export async function createScene(host, { onSashTap } = {}) {
           s.group.rotation.y = s.side * turn;
         } else if (s.momentum) {
           // Concertina: every sash keeps its middle on the track, the half sash pivots at the jamb.
-          const p = ease(s.center ? amount : clamp01((amount - 0.25) / 0.75));
+          const p = ease(s.center ? own : clamp01((own - 0.25) / 0.75));
           const full = role === 'half' ? s.sw * 2 : s.sw;
           const turn = Math.acos(Math.min(1, 0.075 / full)) * p;
           s.group.position.x = jamb + stack * (0.035 * p + Math.cos(turn) * (role === 'half' ? full / 4 : k * full));
@@ -1643,7 +1645,7 @@ export async function createScene(host, { onSashTap } = {}) {
           s.group.rotation.y = stack * turn * (k % 2 ? -1 : 1);
         } else {
           // One after another: run along the track to the parking, then turn across it.
-          const p = clamp01(amount * count - k);
+          const p = clamp01(own * count - k);
           const slide = ease(clamp01(p / 0.6));
           const q = ease(clamp01((p - 0.6) / 0.4));
           const park = jamb + stack * (0.12 + k * 0.075);
