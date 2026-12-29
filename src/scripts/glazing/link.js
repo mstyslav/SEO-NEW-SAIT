@@ -56,7 +56,14 @@ export function encodeShort(state) {
   if (extras.some(Boolean)) extras.forEach((index) => put(index, 3));
   // Frames of fixed walls, only when one differs from the usual: links sent before end here.
   const frames = SHAPES[state.shape].map((id) => state.walls[id]).filter((w) => w.system === 'fixed').map((w) => w.frame ?? DEFAULT_FRAME);
-  if (frames.some((frame) => frame !== DEFAULT_FRAME)) frames.forEach((frame) => put(frame, 4));
+  const heights = SHAPES[state.shape].map((id) => state.walls[id].height ?? state.height);
+  const own = heights.some((height) => height !== state.height);
+  if (own || frames.some((frame) => frame !== DEFAULT_FRAME)) frames.forEach((frame) => put(frame, 4));
+  // Own heights, 12 bits a wall; then 1 bit for 6 mm units and 2 bits for a balcony. Frames and
+  // heights come in fours, so the length of the tail says which of the last two are there.
+  if (own) heights.forEach((height) => put(height - 1000, 12));
+  if (state.unit === '6') put(1, 1);
+  if (state.env === 'balcony') put(1, 2);
   let code = '';
   for (; n > 0n; n /= 62n) code = ABC[Number(n % 62n)] + code;
   return code;
@@ -97,40 +104,50 @@ export function decodeShort(code) {
     }
   }
   if (state.stopper === 'long') state.stopper = 'set';
-  const fixed = SHAPES[shape].map((id) => state.walls[id]).filter((w) => w.system === 'fixed');
-  if (at < bits.length && bits.length - at === 4 * fixed.length) for (const w of fixed) w.frame = take(4);
+  const walls = SHAPES[shape].map((id) => state.walls[id]);
+  const fixed = walls.filter((w) => w.system === 'fixed');
+  const flags = (bits.length - at) % 4;
+  const tail = bits.length - at - flags;
+  if (tail === 4 * fixed.length + 12 * walls.length || tail === 4 * fixed.length) {
+    for (const w of fixed) if (tail) w.frame = take(4);
+    if (tail > 4 * fixed.length) for (const w of walls) w.height = take(12) + 1000;
+  } else if (tail) return null;
+  if (flags & 1) { take(1); state.unit = '6'; }
+  if (flags & 2) { take(2); state.env = 'balcony'; }
   return at === bits.length ? state : null;
 }
 
 export function encode(state) {
-  const head = SHAPE[state.shape] + (state.env === 'interior' ? 'i' : '') + (state.installation ? 'm' : '');
+  const head = SHAPE[state.shape] + ({ interior: 'i', balcony: 'b' }[state.env] ?? '') + (state.installation ? 'm' : '');
   const walls = SHAPES[state.shape].map((id) => {
     const w = state.walls[id];
     const frame = w.system === 'fixed' && (w.frame ?? DEFAULT_FRAME) !== DEFAULT_FRAME ? `f${w.frame}` : '';
-    return `${SYSTEM[w.system]}${w.width}x${w.sashes}${OPENING[w.opening] ?? ''}${frame}`;
+    const height = w.height && w.height !== state.height ? `h${w.height}` : '';
+    return `${SYSTEM[w.system]}${w.width}x${w.sashes}${OPENING[w.opening] ?? ''}${frame}${height}`;
   });
   const extras = Object.entries(EXTRAS)
     .filter(([field, [, values]]) => values.indexOf(state[field]) > 0)
     .map(([field, [letter, values]]) => letter + values.indexOf(state[field]));
-  return [head, state.height, ...walls, ...extras].join('-');
+  return [head, state.height, ...walls, ...extras, ...(state.unit === '6' ? ['u6'] : [])].join('-');
 }
 
 /** The saved part of the state, or null when the code is not one of ours. */
 export function decode(code) {
   const [head, height, ...parts] = String(code).split('-');
   const shape = keyOf(SHAPE, head[0]);
-  if (!shape || !/^i?m?$/.test(head.slice(1)) || !/^\d+$/.test(height ?? '') || parts.length < SHAPES[shape].length) return null;
+  if (!shape || !/^[ib]?m?$/.test(head.slice(1)) || !/^\d+$/.test(height ?? '') || parts.length < SHAPES[shape].length) return null;
   const state = {
-    shape, env: head.includes('i') ? 'interior' : 'terrace', installation: head.includes('m'), height: Number(height), walls: {},
+    shape, env: head.slice(1).includes('i') ? 'interior' : head.slice(1).includes('b') ? 'balcony' : 'terrace', installation: head.includes('m'), height: Number(height), walls: {},
     ...Object.fromEntries(Object.entries(EXTRAS).map(([field, [, values]]) => [field, values[0]]))
   };
   for (const [i, id] of SHAPES[shape].entries()) {
-    const match = /^([a-z]{2})(\d+)x(\d+)([cr]?)(?:f(\d+))?$/.exec(parts[i]);
+    const match = /^([a-z]{2})(\d+)x(\d+)([cr]?)(?:f(\d+))?(?:h(\d+))?$/.exec(parts[i]);
     const system = match && keyOf(SYSTEM, match[1]);
     if (!system) return null;
-    state.walls[id] = { system, width: Number(match[2]), sashes: Number(match[3]), opening: keyOf(OPENING, match[4]), ...(match[5] ? { frame: Number(match[5]) } : {}) };
+    state.walls[id] = { system, width: Number(match[2]), sashes: Number(match[3]), opening: keyOf(OPENING, match[4]), ...(match[5] ? { frame: Number(match[5]) } : {}), ...(match[6] ? { height: Number(match[6]) } : {}) };
   }
   for (const part of parts.slice(SHAPES[shape].length)) {
+    if (part === 'u6') state.unit = '6';
     const found = Object.entries(EXTRAS).find(([, [letter]]) => letter === part[0]);
     const value = found?.[1][1][Number(part.slice(1))];
     if (value) state[found[0]] = value;

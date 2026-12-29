@@ -13,7 +13,7 @@ import {
   RepeatWrapping, Scene, ShadowMaterial, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, TextureLoader,
   TorusGeometry, Vector2, Vector3, WebGLRenderer, Matrix4
 } from 'three';
-import { fixatorSides, lockFamily, lockOf, foldingLeaves, frameOf } from './model.js';
+import { fixatorSides, isTiara, lockFamily, lockOf, foldingLeaves, frameOf } from './model.js';
 import { foldingOf, guillotineOf, slidingOf, stem } from './sections.js';
 import { createProfiles } from './profiles.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -41,7 +41,7 @@ export const PROFILE_COLORS = {
   '7016': { hex: 0x383e42, metalness: 0.55, roughness: 0.42 },
   '9005': { hex: 0x101113, metalness: 0.5, roughness: 0.4 },
   '9016': { hex: 0xf1f2ee, metalness: 0.15, roughness: 0.38 },
-  anodized: { hex: 0xb9bdc0, metalness: 0.95, roughness: 0.3 }
+  anodized: { hex: 0xcdced0, metalness: 0.95, roughness: 0.34 }
 };
 
 const MOODS = {
@@ -351,9 +351,10 @@ export async function createScene(host, { onSashTap } = {}) {
     const over = texture && photo.over ? backdrop(photo.over, window_, true) : null;
     const shown = !texture;
     environment.visible = dimensions.visible = shown;
-    sky.visible = lawnShadow.visible = shown && mood !== 'studio';
+    const high = state?.env === 'balcony' && mood !== 'studio';
+    sky.visible = lawnShadow.visible = shown && mood !== 'studio' && !high;
     for (const g of construction.children) g.visible = true;
-    scene.background = mood === 'studio' ? new Color(0xeef0ee) : null;
+    scene.background = mood === 'studio' ? new Color(0xeef0ee) : high ? citySky(mood === 'evening') : null;
     controls.enabled = shown;
     if (shown) {
       if (dx || dy) camera.setViewOffset(width, height, dx, dy, width, height);
@@ -752,7 +753,7 @@ export async function createScene(host, { onSashTap } = {}) {
     const facade = [];
     for (const side of [-1, 1]) {
       const id = side < 0 ? 'left' : 'right';
-      const from = cfg.walls.some((w) => w.id === id) ? bx : W / 2 + 0.07;
+      const from = cfg.walls.some((w) => w.id === id) ? bx : W / 2 + 0.012;
       facade.push(wall(reach - from, front, 0.16, side * (from + reach) / 2, front / 2, -0.04, stone()));
       facade.push(wall(reach - from, 0.07, 0.02, side * (from + reach) / 2, 0.035, 0.05, std(0x1d1a17, 0.5)));
     }
@@ -767,6 +768,11 @@ export async function createScene(host, { onSashTap } = {}) {
       facade.push(box(0.07, 0.62, 0.05, metal, x, 1.65, 0.07), box(0.014, 0.52, 0.012, lit, x, 1.65, 0.102), light(0.8, 1.5, x, 1.65, 0.046, 0.5 * power, 'halo'));
     }
     part((c) => c.y < front, ...facade);
+    // A side run of glazing ends in a pilaster, not in the open.
+    for (const w of cfg.walls) {
+      if (w.id !== 'left' && w.id !== 'right') continue;
+      environment.add(plain(box(0.14, front, 0.14, stone(), (w.id === 'left' ? -1 : 1) * (W / 2), front / 2, -w.width / 1000 - 0.075)));
+    }
 
     // Near room: timber slat ceiling with downlights and two light lines, side walls and a far wall
     // for the view from behind. The slats are unlit: seen from below, lamps would leave them black.
@@ -891,6 +897,104 @@ export async function createScene(host, { onSashTap } = {}) {
   /* ---------- environment ---------- */
 
   /** W, H: front opening; D: how far the side walls run back, metres. */
+  /* ---------- balcony of an apartment block, high above the city ---------- */
+
+  let dusk;
+  const citySky = (evening) => {
+    dusk ??= {};
+    const key = evening ? 'evening' : 'day';
+    if (dusk[key]) return dusk[key];
+    const canvas = document.createElement('canvas');
+    canvas.width = 4;
+    canvas.height = 256;
+    const c = canvas.getContext('2d');
+    const shade = c.createLinearGradient(0, 0, 0, 256);
+    const stops = evening ? [[0, '#101a30'], [0.45, '#3b3d60'], [0.66, '#c9775a'], [1, '#2a2830']] : [[0, '#6f9fd6'], [0.45, '#b9d3ec'], [0.66, '#eef1ee'], [1, '#aab3b4']];
+    for (const [at, colour] of stops) shade.addColorStop(at, colour);
+    c.fillStyle = shade;
+    c.fillRect(0, 0, 4, 256);
+    dusk[key] = new CanvasTexture(canvas);
+    dusk[key].colorSpace = SRGBColorSpace;
+    return dusk[key];
+  };
+
+  const balcony = (W, H, D, cfg, evening, sofaWidth) => {
+    sky.visible = false;
+    lawnShadow.visible = false;
+    scene.background = citySky(evening);
+    const has = (id) => cfg.walls.some((w) => w.id === id && w.type !== 'none');
+    /** A part of the building, hidden while the camera is on its far side. */
+    const part = (visible, ...meshes) => {
+      const g = new Group();
+      g.add(...meshes);
+      environment.add(g);
+      shell.push({ object: g, visible });
+    };
+    const stone = std(0xe4dbcd, 0.82, { envMapIntensity: 0.25 });
+    const dark = std(0x202124, 0.45, { metalness: 0.6 });
+    const timber = surface('cladding', W + 1.4, H, 1.4, { color: 0xa9805f, roughness: 0.45 });
+    const warm = std(0xfff0d8, 0.6, { emissive: new Color(0xffc27a), emissiveIntensity: evening ? 2.2 : 0.2 });
+    const pane = std(0x31475a, 0.06, { metalness: 0.75, emissive: new Color(0xffb46a), emissiveIntensity: evening ? 0.12 : 0 });
+    const floorH = H + 0.295;
+    const span = W / 2 + 0.16;
+    const reach = span + 1.25;
+    const back = -D - 0.14;
+    // Our own floor, the slab under it and the one above.
+    environment.add(floor(2 * span, D + 0.3, surface('deck', 2 * span, D + 0.3, 1.8, { roughness: 0.5 }), 0, -D / 2 + 0.05));
+    for (const level of [0, 1]) {
+      const y = level * floorH - 0.15;
+      environment.add(box(2 * reach, 0.28, D + 0.55, stone, 0, y, -D / 2 - 0.06), box(2 * reach, 0.04, 0.03, dark, 0, y + 0.13, 0.215), box(2 * reach - 0.1, 0.018, 0.02, warm, 0, y - 0.14, 0.2));
+    }
+    for (let i = -1; i <= 1; i++) environment.add(cylinder(0.045, 0.045, 0.012, warm, i * W * 0.3, H + 0.005, -0.45));
+    // Side walls of the balcony where that side is not glazed; slim posts in the corners where it is.
+    for (const [id, dir] of [['left', -1], ['right', 1]]) {
+      const x = dir * (W / 2 + 0.17);
+      if (has(id)) {
+        for (const z of [0, -D]) environment.add(box(0.13, H + 0.04, 0.13, dark, dir * (W / 2 + 0.085), H / 2, z));
+      } else part((c) => c.x * dir < Math.abs(x), box(0.3, H + 0.04, D + 0.2, stone, x, H / 2, -D / 2 - 0.02), box(0.04, 0.5, 0.06, warm, x, H * 0.66, 0.11));
+    }
+    // The floors above and below: their windows and glass railings.
+    for (const level of [-1, 1]) {
+      const y = level * floorH;
+      const wall = [box(2 * reach, floorH - 0.28, 0.12, stone, 0, y + (floorH - 0.28) / 2, back - 0.1)];
+      for (let x = -reach + 0.75; x < reach - 0.4; x += 1.45) wall.push(box(1.15, H - 0.2, 0.03, pane, x, y + H / 2, back - 0.025), box(0.04, H - 0.2, 0.05, dark, x, y + H / 2, back - 0.01));
+      part((c) => c.z > back, ...wall);
+      const rail = [box(2 * reach, 0.04, 0.05, dark, 0, y + 1.05, 0.18)];
+      for (let x = -reach + 0.02; x <= reach; x += (2 * reach - 0.04) / 4) rail.push(box(0.03, 1.05, 0.03, dark, x, y + 0.52, 0.18));
+      if (level > 0) continue;
+      part(() => true, ...rail);
+    }
+    // The flat behind our glazing: timber wall, lit doors, a lounge.
+    if (!has('back')) {
+      const door = Math.min(W - 0.6, 2.8);
+      const meshes = [box(2 * span, H, 0.1, timber, 0, H / 2, back - 0.08),
+        box(door, H - 0.3, 0.02, std(0x6d5a48, 0.3, { metalness: 0.3, emissive: new Color(0xffc98a), emissiveIntensity: evening ? 0.6 : 0.16 }), 0, (H - 0.3) / 2, back - 0.02),
+        box(door + 0.05, 0.06, 0.06, dark, 0, H - 0.3, back), box(door + 0.2, 0.015, 0.02, warm, 0, H - 0.22, back)];
+      for (let i = 0; i <= 3; i++) meshes.push(box(0.05, H - 0.3, 0.06, dark, -door / 2 + (door * i) / 3, (H - 0.3) / 2, back));
+      part((c) => c.z > back, ...meshes);
+      environment.add(lounge(Math.min(sofaWidth, W * 0.5), -Math.min(W * 0.14, 1), -D + 0.55));
+    }
+    stone.envMap = silverRoom();
+    stone.envMapIntensity = evening ? 0.2 : 0.45;
+    environment.add(prop('potted_plant_01', 1.1, W / 2 - 0.35, -D + 0.4, 0.7), prop('potted_plant_02', 0.6, -W / 2 + 0.35, -0.45, 2));
+    // The city around: towers far off, their windows lit in the evening.
+    const rnd = random(41);
+    const towers = (evening ? [0x2b3040, 0x343a4a, 0x3d3a42, 0x262b38] : [0xaebdcb, 0x93a7b9, 0xd8d2c8, 0x7f93a6]).map((colour) => new MeshBasicMaterial({ color: colour }));
+    const lights = new MeshBasicMaterial({ color: 0xffd9a0 });
+    const ground = -26;
+    environment.add(floor(300, 300, new MeshBasicMaterial({ color: evening ? 0x1d2028 : 0x9aa79c }), 0, -D / 2, ground));
+    for (let i = 0; i < 170; i++) {
+      const angle = rnd() * Math.PI * 2;
+      const far = 34 + rnd() * 80;
+      const tall = 10 + rnd() * rnd() * 42;
+      const wide = 3 + rnd() * 5;
+      const x = Math.sin(angle) * far;
+      const z = Math.cos(angle) * far - D / 2;
+      environment.add(box(wide, tall, wide, towers[i % 4], x, ground + tall / 2, z));
+      if (evening) for (let k = 0; k < 6; k++) environment.add(box(0.35, 0.45, wide + 0.05, lights, x + (rnd() - 0.5) * (wide - 0.5), ground + 1 + rnd() * (tall - 2), z));
+    }
+  };
+
   const buildEnvironment = (W, H, D, cfg) => {
     dispose(environment);
     environment.clear();
@@ -913,6 +1017,7 @@ export async function createScene(host, { onSashTap } = {}) {
     const spread = Math.max(W / 2, 1.6);
 
     if (cfg.env === 'interior') return interior(W, H, D, cfg, evening, sofaWidth);
+    if (cfg.env === 'balcony') return balcony(W, H, D, cfg, evening, sofaWidth);
 
     // ---------- terrace ----------
     const deckD = D + (box4 ? 2.4 : 1.9);
@@ -923,12 +1028,17 @@ export async function createScene(host, { onSashTap } = {}) {
 
     // Flat roof with a dark fascia, timber ceiling, slim columns.
     // The posts stand right against the side profiles of the glazing.
-    const half = W / 2 + 0.09;
+    const half = W / 2 + 0.075;
     const roofD = D + 0.42;
-    environment.add(box(W + 0.72, 0.2, roofD, frame, 0, H + 0.13, -D / 2));
-    environment.add(slab('cladding', W + 0.56, 0.02, roofD - 0.16, 1.6, 0, H + 0.022, -D / 2, { color: 0xe6d3c0 }));
+    environment.add(box(W + 0.72, 0.2, roofD, frame, 0, H + 0.106, -D / 2));
+    environment.add(slab('cladding', W + 0.56, 0.012, roofD - 0.16, 1.6, 0, H + 0.008, -D / 2, { color: 0xe6d3c0 }));
     for (const x of [-half, half]) {
       for (const z of [0, -D]) environment.add(box(0.13, H + 0.04, 0.13, frame, x, (H + 0.04) / 2, z));
+    }
+    // A side run shorter than the terrace gets its own post at its far end.
+    for (const w of cfg.walls) {
+      const len = w.width / 1000;
+      if ((w.id === 'left' || w.id === 'right') && D - len > 0.2) environment.add(box(0.13, H + 0.04, 0.13, frame, (w.id === 'left' ? -1 : 1) * half, (H + 0.04) / 2, -len - 0.06));
     }
     for (let i = -1; i <= 1; i++) environment.add(cylinder(0.045, 0.045, 0.012, glow, i * W * 0.3, H + 0.005, -0.5));
 
@@ -1134,7 +1244,7 @@ export async function createScene(host, { onSashTap } = {}) {
     const group = new Group();
     const list = [];
     const W = wall.width / 1000;
-    const H = cfg.height / 1000;
+    const H = (wall.height ?? cfg.height) / 1000;
     if (wall.type === 'none') return { group, list };
     const n = wall.sashes;
     const sw = W / n;
@@ -1321,11 +1431,24 @@ export async function createScene(host, { onSashTap } = {}) {
         const top = H / 2 - family.top / 1000;
         const from = bottom + (sash.height - sash.pocket) / 1000;
         const to = top - (sash.height - sash.pocket) / 1000;
-        g.add(leaf(lw - 0.004, to - from, family.glass / 1000, glass, 0, (from + to) / 2));
+        if (family.stile) {
+          // A glazing unit: two panes with the dark spacer round them, in a frame on all four sides.
+          const pane = Number(cfg.unit ?? 4);
+          for (const z of [-1, 1]) {
+            const one = leaf(lw - 0.006, to - from, pane / 1000, glass, 0, (from + to) / 2);
+            one.position.z = z * (family.glass - pane) / 2000;
+            g.add(one);
+          }
+        } else g.add(leaf(lw - 0.004, to - from, family.glass / 1000, glass, 0, (from + to) / 2));
         g.add(run(sash.outline, lw - 0.012, alu, 0, bottom, 0, sash.holes));
         g.add(run(sash.outline, lw - 0.012, alu, 0, top, 0, sash.holes, true));
         const half = sash.width / 2;
-        for (const dir of [-1, 1]) {
+        for (const dir of family.stile ? [-1, 1] : []) {
+          // Side profiles; the wider one under the handle on the free edge of the door.
+          const wide = (leading && dir === side ? family.stile.handle : family.stile.width) / 1000;
+          g.add(box(wide, top - bottom, family.stile.depth / 1000, alu, dir * (lw / 2 - 0.003 - wide / 2), (top + bottom) / 2, 0));
+        }
+        for (const dir of family.stile ? [] : [-1, 1]) {
           const cx = dir * (lw / 2 - 0.0035);
           for (const [y, flip] of [[bottom, false], [top, true]]) g.add(run(rect(-half, half, 0, sash.height), 0.006, plug, cx, y, 0, [], flip));
           const strip = box(0.003, to - from, 0.012, edge, dir * (lw / 2 - 0.002), (from + to) / 2, 0);
@@ -1352,7 +1475,7 @@ export async function createScene(host, { onSashTap } = {}) {
       const handleY = Math.min(1.1, H * 0.55) - H / 2;
       // A sliding wall is pushed either way: handles on both end sashes and where two halves meet.
       const grips = new Set();
-      if (folding && leading) grips.add(side);
+      if (folding && leading && !isTiara(wall.system)) grips.add(side);
       if (sliding && !section.stile) {
         if (i === 0) grips.add(-1);
         if (i === n - 1) grips.add(1);
@@ -1371,7 +1494,26 @@ export async function createScene(host, { onSashTap } = {}) {
         for (const y of [-H / 2 + 0.1, H / 2 - 0.16]) g.add(rod(0.011, 0.07, steel, fold.stack * lw / 2, y, face2, 'y'), box(0.05, 0.06, 0.006, steel, fold.stack * lw / 2, y, face2));
       }
       // One glass lock where two leaves meet.
-      if (folding && leading && !(wall.opening === 'center' && fold.stack < 0)) addGlassLock(g, side * (lw / 2), side, handleY - (cfg.handle === 'bar' || cfg.handle === 'bar600' ? 0 : 0.1), materials);
+      // TIARA doors lock into the frame, not to the neighbouring glass.
+      if (folding && leading && wall.system === 'tiara-max') {
+        // Kit B05351/B05355: a knob through the glass near the free edge; a cable through it draws
+        // the plastic locks in the top and bottom profiles.
+        const x = side * (lw / 2 - 0.09);
+        const low = -H / 2 + family.gap / 1000 + 0.027;
+        const high = H / 2 - family.top / 1000 - 0.027;
+        g.add(rod(0.022, 0.036, materials.grip, x, handleY, -(face + 0.018), 'z'), rod(0.024, 0.006, steel, x, handleY, -(face + 0.003), 'z'), rod(0.016, 0.006, steel, x, handleY, face + 0.003, 'z'));
+        for (const y of [low, high]) {
+          g.add(box(0.07, 0.046, 0.038, plug, side * (lw / 2 - 0.045), y, 0), rod(0.0014, Math.abs(y - handleY), steel, x, (y + handleY) / 2, -(face + 0.002)));
+        }
+      }
+      if (folding && leading && wall.system === 'tiara-twin') {
+        // Kit B05325-1: a lever handle-lock in the side profile of the door, rod bolts top and bottom.
+        const x = side * (lw / 2 - 0.003 - family.stile.handle / 2000);
+        const z = -(family.stile.depth / 2000);
+        g.add(box(0.034, 0.24, 0.01, plug, x, handleY, z - 0.005), rod(0.013, 0.028, materials.grip, x, handleY + 0.03, z - 0.022, 'z'), box(0.024, 0.14, 0.014, materials.grip, x, handleY - 0.035, z - 0.04));
+        for (const y of [-H / 2 + family.gap / 1000 - 0.012, H / 2 - family.top / 1000 + 0.012]) g.add(rod(0.006, 0.03, steel, x, y, 0));
+      }
+      if (folding && leading && !isTiara(wall.system) && !(wall.opening === 'center' && fold.stack < 0)) addGlassLock(g, side * (lw / 2), side, handleY - (cfg.handle === 'bar' || cfg.handle === 'bar600' ? 0 : 0.1), materials);
       if (folding && !leading && fold.role !== 'door') {
         // Sash fixator B8501438 on the bottom profile, its pin going down.
         const lx = side * (lw / 2 - 0.09);
@@ -1384,6 +1526,25 @@ export async function createScene(host, { onSashTap } = {}) {
       list.push({ group: g, type: wall.type, x, z, order, index: i, side, sw: lw, count, W, fold, momentum: wall.system === 'momentum', center: wall.opening === 'center', park: wall.park });
     }
     return { group, list };
+  };
+
+  let silver;
+  const silverRoom = () => {
+    if (silver) return silver;
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 128;
+    const c = canvas.getContext('2d');
+    const shade = c.createLinearGradient(0, 0, 0, 128);
+    for (const [at, value] of [[0, 250], [0.42, 205], [0.55, 150], [1, 120]]) shade.addColorStop(at, `rgb(${value},${value},${value})`);
+    c.fillStyle = shade;
+    c.fillRect(0, 0, 256, 128);
+    c.fillStyle = 'rgb(255,255,255)';
+    for (const x of [30, 120, 205]) c.fillRect(x, 22, 16, 64);
+    silver = new CanvasTexture(canvas);
+    silver.colorSpace = SRGBColorSpace;
+    silver.mapping = EquirectangularReflectionMapping;
+    return silver;
   };
 
   const buildConstruction = (cfg) => {
@@ -1405,15 +1566,30 @@ export async function createScene(host, { onSashTap } = {}) {
       // The handle takes the profile colour.
       grip: std(colour.hex, Math.max(0.2, colour.roughness - 0.15), { metalness: Math.max(0.4, colour.metalness) })
     };
+    // Silver anodizing mirrors its surroundings, and the garden around turned it green: it gets a
+    // neutral grey surrounding of its own.
+    if (cfg.color === 'anodized') {
+      for (const material of [materials.alu, materials.grip]) {
+        material.envMap = silverRoom();
+        material.envMapIntensity = mood === 'evening' ? 0.55 : 1;
+        material.metalness = 0.85;
+        material.roughness = 0.36;
+      }
+    }
     const { W, D } = size(cfg);
-    // Each wall is built facing +z and then turned so that +z points out of the room.
-    const place = { front: [0, 0, 0], left: [-W / 2, -D / 2, -Math.PI / 2], right: [W / 2, -D / 2, Math.PI / 2], back: [0, -D, Math.PI] };
+    // Each wall is built facing +z and then turned so that +z points out of the room. Side walls
+    // start at the front corner, each as long as its own opening.
+    const half = (id) => (cfg.walls.find((w) => w.id === id)?.width ?? D * 1000) / 2000;
+    const place = { front: [0, 0, 0], left: [-W / 2, -half('left'), -Math.PI / 2], right: [W / 2, -half('right'), Math.PI / 2], back: [0, -D, Math.PI] };
     for (const wall of cfg.walls) {
       const built = buildWall(cfg, wall, materials);
       const [x, z, turn] = place[wall.id];
       built.group.position.set(x, 0, z);
       built.group.rotation.y = turn;
       built.group.userData.wall = wall.id;
+      // A lower opening is closed above by a header up to the roof line of the tallest one.
+      const short = (cfg.height - (wall.height ?? cfg.height)) / 1000;
+      if (short > 0.001 && wall.type !== 'none') built.group.add(box(wall.width / 1000 + 0.04, short, 0.09, std(0x24262a, 0.55, { metalness: 0.4 }), 0, (cfg.height / 1000) - short / 2, 0));
       construction.add(built.group);
       sashes.push(...built.list);
     }
@@ -1423,8 +1599,8 @@ export async function createScene(host, { onSashTap } = {}) {
   /** Footprint of the project in metres. */
   const size = (cfg) => {
     const wall = (id) => cfg.walls.find((w) => w.id === id);
-    const side = wall('left') ?? wall('right');
-    return { W: wall('front').width / 1000, H: cfg.height / 1000, D: side ? side.width / 1000 : 3 };
+    const sides = [wall('left'), wall('right')].filter(Boolean).map((w) => w.width);
+    return { W: wall('front').width / 1000, H: cfg.height / 1000, D: sides.length ? Math.max(...sides) / 1000 : 3 };
   };
 
   const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
@@ -1506,14 +1682,14 @@ export async function createScene(host, { onSashTap } = {}) {
     const right = W / 2 + 0.42;
     segment([right, 0, 0], [right, H, 0]);
     for (const y of [0.002, H]) segment([W / 2, y, 0], [right + 0.08, y, 0]);
-    label(`${cfg.height} мм`, right + 0.12, H / 2, 0);
+    const front = cfg.walls.find((w) => w.id === 'front');
+    label(`${front?.height ?? cfg.height} мм`, right + 0.12, H / 2, 0);
     for (const wall of cfg.walls) {
       if (wall.id !== 'left' && wall.id !== 'right') continue;
       const x = (wall.id === 'left' ? -1 : 1) * (W / 2 + 0.3);
       const length = wall.width / 1000;
-      const z0 = -D / 2 - length / 2;
-      segment([x, 0.05, z0], [x, 0.05, z0 + length]);
-      label(`${wall.width} мм`, x, 0.25, -D / 2);
+      segment([x, 0.05, -length], [x, 0.05, 0]);
+      label(wall.height && wall.height !== front?.height ? `${wall.width} × ${wall.height} мм` : `${wall.width} мм`, x, 0.25, -length / 2);
     }
   };
 
@@ -1628,7 +1804,7 @@ export async function createScene(host, { onSashTap } = {}) {
       if (currentMood !== mood) applyMood();
       currentMood = mood;
       const { W, H, D } = size(cfg);
-      const key = [mood, cfg.env, cfg.shape, W, H, D].join(':');
+      const key = [mood, cfg.env, cfg.shape, W, H, D, ...cfg.walls.map((w) => `${w.id}${w.width}`)].join(':');
       if (envKey !== key) buildEnvironment(W, H, D, cfg);
       envKey = key;
       lamp.position.set(0, H - 0.2, -D * 0.7);

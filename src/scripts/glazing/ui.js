@@ -1,5 +1,5 @@
 /** Wires the controls of GlazingConfigurator.astro to the model, the drawing and the 3D scene. */
-import { glassMmOf, isMax, slidingLeaf, DEFAULT_FRAME, FRAME_SIDES, frameOf, lockFamily, lockOf, locksFor, usdOf, project, getSystem, SHAPES, ENVIRONMENTS, standardColor, isStandardColor } from './model.js';
+import { glassMmOf, isMax, isTiara, isUnit, unitFormula, parkOf, slidingLeaf, DEFAULT_FRAME, FRAME_SIDES, frameOf, lockFamily, lockOf, locksFor, usdOf, project, getSystem, SHAPES, ENVIRONMENTS, standardColor, isStandardColor } from './model.js';
 import { glassSheet } from './glass.js';
 import { drawingSvg } from './drawing.js';
 import { encodeShort, decode, decodeShort } from './link.js';
@@ -46,13 +46,13 @@ function init(root) {
   const $ = (s) => root.querySelector(s);
   const $$ = (s) => [...root.querySelectorAll(s)];
 
-  const wall = (width, sashes) => ({ system: 'sliding-next', width, sashes, opening: 'left' });
+  const wall = (width, sashes) => ({ system: 'sliding-smart', width, sashes, opening: 'left' });
   const state = {
     env: 'terrace', shape: 'straight', height: 2500,
     walls: { front: wall(5000, 5), left: wall(3000, 3), right: wall(3000, 3), back: wall(5000, 5) },
-    glass: 'clear', color: '7016', handle: 'knob', lock: 'none', stopper: 'none', overlap: '13', seal: 'one', jamb: 'felt', installation: false, mood: 'day', dimensions: false
+    glass: 'clear', color: '7016', handle: 'knob', lock: 'none', stopper: 'none', overlap: '13', seal: 'one', jamb: 'felt', installation: false, mood: 'day', unit: '4', dimensions: false
   };
-  const lastSystem = { sliding: 'sliding-next', folding: 'momentum', guillotine: 'giliotina-mono', fixed: 'fixed', none: 'none' };
+  const lastSystem = { sliding: 'sliding-smart', folding: 'momentum', guillotine: 'giliotina-mono', fixed: 'fixed', none: 'none' };
   const URL_KEYS = { e: 'env', f: 'shape', h: 'height', g: 'glass', c: 'color', k: 'handle', i: 'installation' };
   const ALLOWED = { env: ENVIRONMENTS, shape: Object.keys(SHAPES), glass: Object.keys(T.glasses), color: Object.keys(T.colors), handle: Object.keys(T.handles) };
 
@@ -79,7 +79,10 @@ function init(root) {
     Object.assign(state.walls, walls);
   }
   // Short form for links from system pages: ?s=sliding-slim
-  if (query.get('s')) state.walls.front.system = query.get('s');
+  if (query.get('s')) {
+    state.walls.front.system = query.get('s');
+    if (['fixed', 'guillotine'].includes(getSystem(state.walls.front.system).type)) delete state.walls.front.sashes;
+  }
 
   // Until the visitor picks a colour (or arrives with a saved project) it follows the system's standard.
   let colorPicked = Boolean(saved) || query.has('c');
@@ -99,9 +102,11 @@ function init(root) {
 
   const wallLine = (w) => {
     const parts = [systemName(w)];
+    const system = getSystem(w.system);
     if (w.type === 'sliding' || w.type === 'folding') parts[0] += ` (${T.spec[w.type]})`;
     if (w.type === 'guillotine') parts[0] += ` (${T.spec[w.type]}, ${T.lifts[getSystem(w.system).lift]})`;
-    parts.push(`${w.width} × ${result.height} мм`);
+    parts.push(`${w.width} × ${w.height} мм`);
+    if (isUnit(system)) parts.push(`${T.unitGlass} ${unitFormula(system, state.unit)}`);
     if (w.type === 'sliding' || w.type === 'folding') parts.push(`${T.sashes}: ${w.sashes}`, T.openings[w.opening]);
     if (w.type === 'guillotine') parts.push(`${T.modules}: ${w.sashes}`);
     if (w.type === 'fixed') {
@@ -124,7 +129,7 @@ function init(root) {
   ];
 
   const drawings = () => result.walls
-    .map((w) => `<figure>${result.walls.length > 1 ? `<figcaption>${T.wallNames[w.id]}</figcaption>` : ''}${drawingSvg({ ...w, height: result.height }, T.types.none, state.stopper === 'none' ? null : T.fixTags)}</figure>`)
+    .map((w) => `<figure>${result.walls.length > 1 ? `<figcaption>${T.wallNames[w.id]}</figcaption>` : ''}${drawingSvg(w, T.types.none, state.stopper === 'none' ? null : T.fixTags)}</figure>`)
     .join('');
 
   /** The sliding wall whose lock is chosen: the one being edited, or the first one. */
@@ -138,9 +143,11 @@ function init(root) {
     if (key === 'lock') return lockName(lockFamily(lockWall().system), lockOf(lockWall(), state.lock));
     return key === 'seal' ? sealNames()[state.seal] : T.hwValues[key][state[key]];
   };
-  /** MAX takes no handle on the glass: its handle is in the sash profile. */
-  const flushOnly = () => result.walls.some((w) => w.type === 'sliding') && result.walls.every((w) => w.type !== 'folding' && (w.type !== 'sliding' || isMax(w.system)));
-  const handleText = () => (flushOnly() ? T.flushHandle : T.handles[state.handle]);
+  /** MAX sliding and both TIARA take no handle on the glass: theirs comes with the sash. */
+  const movers = () => result.walls.filter((w) => w.type === 'sliding' || w.type === 'folding');
+  const ownHandle = (w) => (w.type === 'sliding' && isMax(w.system) ? T.flushHandle : isTiara(w.system) ? T.doorHandle[w.system] : null);
+  const flushOnly = () => movers().length > 0 && movers().every(ownHandle);
+  const handleText = () => [...new Set([...(flushOnly() ? [] : [T.handles[state.handle]]), ...movers().map(ownHandle).filter(Boolean)])].join('; ');
 
   const hardwareName = (item) => (item.area
     ? `${item.value === '7016' ? T.finish.anodized : T.finish[item.option]}: ${(item.option === 'glass' ? T.glasses : T.colors)[item.value]} · ${item.area.toFixed(2)} m²`
@@ -158,6 +165,7 @@ function init(root) {
     if (!colorPicked) state.color = standardColor(SHAPES[state.shape].map((id) => state.walls[id]), rates.finishes);
     result = project({ ...state, installation: true }, rates);
     state.height = result.height;
+    for (const w of result.walls) state.walls[w.id].height = w.height;
     for (const w of result.walls) {
       Object.assign(state.walls[w.id], { system: w.system, width: w.width });
       if (w.type !== 'none') state.walls[w.id].sashes = w.sashes;
@@ -193,7 +201,8 @@ function init(root) {
     $('[data-facts]').textContent = [
       `${T.height.split(',')[0]} ≤ ${system.maxHeight} ${T.sill}`,
       // Over 12 mm it is an insulated glass unit, not one pane.
-      system.glassMm ? `${Number(system.glassMm) > 12 ? T.unitGlass : T.glassMm}: ${glassMmOf(system, result.height)} ${T.sill}` : '',
+      system.glassMm ? `${isUnit(system) ? T.unitGlass : T.glassMm}: ${glassMmOf(system, w.height)} ${T.sill}${isUnit(system) ? ` (${unitFormula(system, state.unit)})` : ''}` : '',
+      T.doorHandle[w.system] ?? '',
       system.id === 'atrium' ? T.atriumGlass : '',
       w.tracks ? `${T.tracks}: ${w.tracks}` : '',
       system.lift ? T.lifts[system.lift] : '',
@@ -207,11 +216,13 @@ function init(root) {
     });
     // Why a sliding side is greyed out, next to the buttons themselves.
     const why = $('[data-side-why]');
-    why.hidden = !w.park && (w.type !== 'sliding' || w.openings.length === 3);
+    const noCentre = !w.openings.includes('center');
+    const noSide = !w.openings.includes('left') && !w.openings.includes('right');
+    why.hidden = !w.park && (w.type !== 'sliding' || (!noCentre && !noSide));
     if (w.park) why.textContent = T.atWall;
     else if (!why.hidden) {
       const leaf = slidingLeaf(system);
-      why.textContent = (w.openings.includes('left') ? T.noCenter : T.noSide)
+      why.textContent = (noCentre ? T.noCenter : T.noSide)
         .replace('{system}', system.name).replace('{leaf}', leaf).replace('{max}', 5 * leaf);
     }
     $('[data-set="shape"][data-value="box"]').hidden = state.env === 'interior';
@@ -223,13 +234,16 @@ function init(root) {
     $('[data-opening-block]').hidden = !moving;
     $('[data-wallname]').textContent = result.walls.length > 1 ? T.wallNames[edit] : '';
     for (const id of ['width', 'height']) {
-      const value = id === 'width' ? w.width : result.height;
+      const value = w[id];
       $(`[data-num="${id}"]`).value = value;
-      if (id === 'height') $('[data-range="height"]').max = Math.min(...result.walls.map((x) => getSystem(x.system).maxHeight));
+      if (id === 'height') $('[data-range="height"]').max = system.maxHeight;
       $(`[data-range="${id}"]`).value = value;
     }
-    $('[data-count-block]').hidden = w.type === 'none' || w.type === 'fixed';
-    $('[data-count-label]').textContent = w.type === 'guillotine' ? T.modules : T.sashes;
+    $('[data-count-block]').hidden = w.type === 'none';
+    $('[data-count-label]').textContent = w.type === 'guillotine' ? T.modules : w.type === 'fixed' ? T.paneCount : T.sashes;
+    $('[data-module-note]').hidden = w.type !== 'guillotine';
+    $('[data-unit-block]').hidden = !isUnit(system);
+    $$('[data-set="unit"]').forEach((b) => { b.textContent = unitFormula(system, b.dataset.value); });
     $('[data-sashes]').textContent = w.sashes;
     $('[data-count="-1"]').disabled = w.sashes <= w.minSashes;
     $('[data-count="1"]').disabled = w.sashes >= w.maxSashes;
@@ -308,10 +322,13 @@ function init(root) {
    */
   let mode = 'photo';
   let view3d = 'outside';
-  const shownMode = () => (mode === 'photo' && state.mood === 'studio' ? '3d' : mode);
+  // No visualisation in the studio mood, nor (until there are photographs) on the balcony.
+  const noPhoto = () => state.mood === 'studio' || state.env === 'balcony';
+  const shownMode = () => (mode === 'photo' && noPhoto() ? '3d' : mode);
   const showMode = () => {
     const shown = shownMode();
-    const studio = state.mood === 'studio';
+    const studio = noPhoto();
+    $('[data-moods]').hidden = shown === 'drawing';
     $$('[data-mode]').forEach((b) => {
       b.setAttribute('aria-pressed', String(b.dataset.mode === shown));
       if (b.dataset.mode === 'photo') b.hidden = studio;
@@ -366,11 +383,24 @@ function init(root) {
       if (d.layout === 'center') target.opening = 'center';
       else if (target.opening === 'center') target.opening = 'left';
     }
-    else if (d.set === 'type') target.system = lastSystem[d.value];
+    else if (d.set === 'type') {
+      // Sections of a guillotine or of fixed glazing are counted afresh, not taken from the sashes.
+      if (['fixed', 'guillotine'].includes(d.value) && current().type !== d.value) delete target.sashes;
+      target.system = lastSystem[d.value];
+    }
     else if (d.set === 'opening') target.opening = d.value;
     else if (d.set) {
       state[d.set] = d.value;
       if (d.set === 'color') colorPicked = true;
+      // The balcony has no photograph yet: it opens on the model, seen at an angle.
+      if (d.set === 'env' && d.value === 'balcony') view3d = 'angle';
+      // A new shape makes new corners: walls with one corner start by gathering away from it.
+      if (d.set === 'shape') {
+        for (const id of SHAPES[d.value]) {
+          const end = parkOf(id, SHAPES[d.value], state.walls);
+          if (end) state.walls[id].opening = end;
+        }
+      }
     }
     else if (d.wall) edit = d.wall;
     else if (d.frame) {
@@ -405,12 +435,9 @@ function init(root) {
   $('[data-system]').addEventListener('change', (e) => { state.walls[edit].system = e.target.value; render(); });
   $$('[data-install]').forEach((box) => box.addEventListener('change', (e) => { state.installation = e.target.checked; render(); }));
   $$('[data-sizes]').forEach((r) => r.addEventListener('change', () => render()));
+  // Every opening keeps its own width and height.
   const resize = (id, value) => {
-    if (id === 'height') state.height = value;
-    else {
-      const pair = { front: 'back', back: 'front', left: 'right', right: 'left' }[edit];
-      state.walls[edit].width = state.walls[pair].width = value;
-    }
+    state.walls[edit][id] = value;
     render();
   };
   $$('[data-num]').forEach((input) => input.addEventListener('change', () => resize(input.dataset.num, Number(input.value))));
@@ -582,8 +609,12 @@ function init(root) {
     const row = (a, b) => `<tr><th>${a}</th><td>${b}</td></tr>`;
     const walls = result.walls.filter((w) => w.type !== 'none');
     const sliding = result.walls.some((w) => w.type === 'sliding');
-    const glassMm = [...new Set(walls.map((w) => Number(glassMmOf(getSystem(w.system), result.height))))];
-    const filling = `${glassMm.map((mm) => (mm > 12 ? `${O.unit} ${mm} ${T.sill}` : `${O.toughened} ${mm} ${T.sill}`)).join(', ')}, ${T.glasses[state.glass].toLowerCase()}`;
+    const panes = [...new Set(walls.map((w) => {
+      const system = getSystem(w.system);
+      const mm = glassMmOf(system, w.height);
+      return isUnit(system) ? `${O.unit} ${mm} ${T.sill} (${unitFormula(system, state.unit)})` : `${O.toughened} ${mm} ${T.sill}`;
+    }))];
+    const filling = `${panes.join(', ')}, ${T.glasses[state.glass].toLowerCase()}`;
     const extras = [
       `${T.handle}: ${handleText()}`,
       ...(sliding ? ['lock', 'stopper', 'overlap', 'seal', 'jamb'].filter(offered).map((key) => `${T.hw[key]}: ${optionText(key)}`) : [])
@@ -745,10 +776,10 @@ function init(root) {
     sheet.id = 'gz-print';
     sheet.setAttribute('role', 'dialog');
     sheet.setAttribute('aria-label', T.gs.title);
-    const walls = result.walls.map((w) => ({ w, glass: glassSheet(w, result.height, state) })).filter((x) => x.glass);
+    const walls = result.walls.map((w) => ({ w, glass: glassSheet(w, w.height, state) })).filter((x) => x.glass);
     const body = walls.map(({ w, glass }) => `
       <h2>${result.walls.length > 1 ? `${T.wallNames[w.id]} · ` : ''}${systemName(w)}</h2>
-      <p>${T.gs.opening}: ${w.width} × ${result.height} ${T.sill} · ${wallLine(w)} · ${T.glasses[state.glass]}</p>
+      <p>${T.gs.opening}: ${w.width} × ${w.height} ${T.sill} · ${wallLine(w)} · ${T.glasses[state.glass]}</p>
       ${glass.panes.length ? `<table class="gz-glass"><tr><th>${T.gs.pane}</th><th>${T.gs.qty}</th><th>${T.gs.width}</th><th>${T.gs.height}</th><th>${T.gs.holes}</th></tr>${glass.panes.map((p) => `<tr><td>${T.gs.roles[p.role]}</td><td>${p.qty}</td><td><b>${p.w ?? T.gs.program}</b></td><td><b>${p.h ?? T.gs.program}</b></td><td>${holeText(p)}</td></tr>`).join('')}</table>
       <div class="gz-glass-draw">${glass.panes.map((p) => `<figure>${paneSvg(p)}<figcaption>${T.gs.roles[p.role]} × ${p.qty}</figcaption></figure>`).join('')}</div>` : ''}
       <p>${glass.notes.map((n) => T.gs.notes[n]).join(' ')}</p>`).join('');

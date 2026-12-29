@@ -2,7 +2,7 @@
 import { glassSheet } from '../src/scripts/glazing/glass.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { SYSTEMS, normalize, price, getSystem, project, standardColor, foldingLeaves } from '../src/scripts/glazing/model.js';
+import { unitFormula, SYSTEMS, normalize, price, getSystem, project, standardColor, foldingLeaves } from '../src/scripts/glazing/model.js';
 
 const catalog = fs.readFileSync('src/data/frameless-catalog.ts', 'utf8');
 // momentum / atrium are not in the site catalog yet (limits wait for the owner's confirmation).
@@ -70,7 +70,7 @@ assert.deepEqual([pane.productUah, pane.installationUah, pane.totalUah], [73938,
 assert.equal(project({ shape: 'left', height: 3000, installation: true, walls }, rates).height, 3000);
 assert.equal(project({ shape: 'straight', height: 9000, installation: true, walls }, rates).height, 3000);
 const u = project({ shape: 'box', height: 2500, installation: true, walls }, rates).walls;
-assert.deepEqual(u.map((w) => w.width), [5000, 3000, 3000, 5000], 'opposite walls share a length');
+assert.deepEqual(u.map((w) => w.width), [5000, 3000, 3000, 3000], 'every opening keeps its own width');
 // Configurator installation: $70 × 46 UAH × 12.5 m² = 40 250; construction stays 124 040.
 const own = price(normalize({ system: 'sliding-next', width: 5000, height: 2500 }), { installation: true }, { ...rates, installationUsdM2: 70, installationRateUah: 46 });
 assert.deepEqual([own.productUah, own.installationUah, own.totalUah], [124040, 40250, 164290]);
@@ -214,6 +214,28 @@ const top = { shape: 'straight', env: 'terrace', installation: false, height: 30
 for (const s of SYSTEMS.filter((s) => s.type === 'guillotine')) assert.equal(decodeShort(encodeShort({ ...top, walls: { front: { ...top.walls.front, system: s.id } } })).walls.front.system, s.id);
 assert.equal(decodeShort(encodeShort(top)).walls.front.system, 'giliotina-twin-top');
 
+// Owner 2026-12-29: every opening has its own height and its own count of sashes.
+{
+  const own = project({ shape: 'left', height: 2500, walls: { front: { system: 'sliding-smart', width: 5000 }, left: { system: 'sliding-smart', width: 3000, height: 2200 } } }, rates);
+  assert.deepEqual(own.walls.map((w) => w.height), [2500, 2200]);
+  assert.equal(own.height, 2500);
+  assert.equal(own.areaM2, 12.5 + 6.6);
+  // 3+3 chosen on a wall with a corner stays 3+3; 3 or 5 still gather away from the corner.
+  const six = (sashes) => project({ shape: 'left', height: 2500, walls: { front: { system: 'sliding-smart', width: 5000, sashes, opening: 'center' }, left: { system: 'sliding-smart', width: 3000 } } }, rates).walls[0];
+  assert.deepEqual([six(6).sashes, six(6).opening, six(6).park], [6, 'center', undefined]);
+  assert.deepEqual([six(5).opening, six(5).park], ['right', 'right']);
+  // Fixed glazing and guillotines take the visitor's count of sections.
+  assert.equal(normalize({ system: 'fixed', width: 3000, sashes: 5 }).sashes, 5);
+  assert.equal(normalize({ system: 'giliotina-mono', width: 5000 }).sashes, 2);
+  assert.equal(normalize({ system: 'giliotina-mono', width: 5000, sashes: 4 }).sashes, 4);
+  // Insulated units: +$50 per m² with 4 mm panes, +$80 with 6 mm; single glass adds nothing.
+  const unitRates = { ...rates, usdRateUah: 45.5, systemUsdM2: { 'sliding-max-slim': 350, 'sliding-smart': 200 }, unitUsdM2: { 4: 50, 6: 80 } };
+  const unit = (system, pane) => price(normalize({ system, width: 4000, height: 2500 }), { unit: pane }, unitRates).productUah;
+  assert.deepEqual([unit('sliding-max-slim', '4'), unit('sliding-max-slim', '6')], [182000, 195650]);
+  assert.equal(unit('sliding-smart', '6'), unit('sliding-smart', '4'));
+  assert.deepEqual(['4', '6'].map((pane) => unitFormula(getSystem('sliding-max-slim'), pane)), ['4-12-4', '6-8-6']);
+  assert.deepEqual(['4', '6'].map((pane) => unitFormula(getSystem('tiara-twin'), pane)), ['4-20-4', '6-16-6']);
+}
 console.log('OK: glazing configurator (catalog limits, prices, layouts).');
 
 // Glass cutting sheet: the catalogue formulas, checked by hand.

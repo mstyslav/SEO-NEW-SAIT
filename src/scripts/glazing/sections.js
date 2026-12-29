@@ -90,7 +90,16 @@ export const FOLDING = {
     }
   }
 };
-export const foldingOf = (system) => (system === 'atrium' || system === 'momentum' ? FOLDING.atrium : FOLDING.tiara);
+// TIARA TWIN: framed sashes for a 28 mm unit. Top and bottom sash profile B1507102 35 x 47, side
+// profile B1507202 28 x 36, the profile under the handle B15074 65 x 36, side jamb 47 x 36.
+FOLDING.tiaraTwin = {
+  ...FOLDING.tiara,
+  glass: 28,
+  jamb: [[-23.5, 0], [23.5, 0], [23.5, 36], [17, 36], [17, 12], [-17, 12], [-17, 36], [-23.5, 36]],
+  sash: { outline: rect(-17.5, 17.5, 0, 47), holes: [rect(-13, 13, 4, 20)], height: 47, pocket: 20, width: 35 },
+  stile: { width: 28, handle: 65, depth: 36 }
+};
+export const foldingOf = (system) => (system === 'atrium' || system === 'momentum' ? FOLDING.atrium : system === 'tiara-twin' ? FOLDING.tiaraTwin : FOLDING.tiara);
 
 /**
  * Guillotines: drive box over the opening (B15115 127 × 137; MONO 160 × 155), side frame 116 deep

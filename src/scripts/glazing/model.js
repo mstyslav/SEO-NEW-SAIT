@@ -58,7 +58,7 @@ export const SHAPES = {
   u: ['front', 'left', 'right'],
   box: ['front', 'left', 'right', 'back']
 };
-export const ENVIRONMENTS = ['terrace', 'interior'];
+export const ENVIRONMENTS = ['terrace', 'balcony', 'interior'];
 export const OPENINGS = ['left', 'center', 'right'];
 export const LIMITS = { minWidth: 1000, maxWidth: 12000, minHeight: 1000 };
 /**
@@ -90,6 +90,16 @@ export const slidingLeaf = (system) => (isMax(system.id) ? system.maxSash : Math
 /** From this height ATRIUM takes 12 mm glass, at a higher m² price (owner 2026-12-26). */
 export const THICK_FROM = 3200;
 export const glassMmOf = (system, height) => (system.id === 'atrium' && height >= THICK_FROM ? '12' : system.glassMm);
+/** Systems with an insulated unit (owner 2026-12-29: two formulas, panes of 4 or 6 mm). */
+export const isUnit = (system) => Number(system.glassMm) > 12;
+export const UNITS = ['4', '6'];
+/** «4-12-4»: the panes and the gap that fill the system's unit thickness. */
+export const unitFormula = (system, pane = '4') => `${pane}-${Number(system.glassMm) - 2 * Number(pane)}-${pane}`;
+/** Guillotine modules may be narrower than the widest one the system takes, down to this, mm. */
+const MIN_MODULE = 1000;
+const MIN_PANE = 500;
+/** TIARA doors carry their own handle and lock: nothing on the glass to choose. */
+export const isTiara = (id) => id === 'tiara-max' || id === 'tiara-twin';
 
 export const getSystem = (id) => SYSTEMS.find((s) => s.id === id) ?? SYSTEMS.find((s) => s.id === 'sliding-next');
 
@@ -175,8 +185,15 @@ export function normalize(input) {
   // `input.park`: the only end this wall's sashes may gather at. A wall too wide for one stack keeps
   // the opening from the centre, the only one that can be built.
   let park;
+  // The visitor's own choice of 3+3 or 5+5 wins over gathering at the free end: those counts
+  // exist only from the centre.
+  let split = false;
   const parkAt = (end) => {
     if (!end || !openings.includes(end)) return;
+    if (split) {
+      openings = openings.filter((o) => o === end || o === 'center');
+      return;
+    }
     park = end;
     openings = [end];
     opening = end;
@@ -185,23 +202,30 @@ export function normalize(input) {
   if (system.type === 'none') {
     minSashes = maxSashes = sashes = 0;
   } else if (system.type === 'fixed') {
-    minSashes = maxSashes = sashes = Math.ceil(width / system.maxSash);
+    // As many panes as the visitor wants, down to half a metre each.
+    minSashes = Math.ceil(width / system.maxSash);
+    maxSashes = Math.max(minSashes, Math.floor(width / MIN_PANE));
+    sashes = clamp(toInt(input.sashes, minSashes), minSashes, maxSashes);
   } else if (system.type === 'guillotine') {
     // A module is a vertical stack of 3 panels; wide openings take several modules side by side.
     const modules = Math.ceil(width / system.maxSash);
     opening = 'center';
-    minSashes = maxSashes = sashes = modules;
+    // The visitor may split a wide opening into more modules than it needs.
+    minSashes = modules;
+    maxSashes = Math.max(modules, Math.floor(width / MIN_MODULE));
+    sashes = clamp(toInt(input.sashes, modules), minSashes, maxSashes);
   } else if (system.type === 'sliding') {
     const fits = (list) => list.filter((n) => width / n <= leaf && width / n >= SLIDING_MIN_LEAF);
     const side = fits(SLIDING_SASHES.side);
     const center = fits(SLIDING_SASHES.center);
     openings = OPENINGS.filter((o) => (o === 'center' ? center : side).length);
+    split = opening === 'center' && center.includes(toInt(input.sashes, 0));
     parkAt(input.park);
     if (!openings.includes(opening)) {
       notes.push(opening === 'center' ? 'side' : 'center');
       opening = openings[0];
     }
-    layouts = { side, center: park ? [] : center };
+    layouts = { side, center };
     options = opening === 'center' ? center : side;
     const wanted = toInt(input.sashes, options[0]);
     sashes = options.find((n) => n >= wanted) ?? options.at(-1);
@@ -253,7 +277,7 @@ export function normalize(input) {
 }
 
 /** Price in UAH, or null when the system has no published tariff. */
-export function price(config, { installation }, rates) {
+export function price(config, { installation, unit = '4' }, rates) {
   const system = getSystem(config.system);
   const areaM2 = system.type === 'none' ? 0 : (config.width / 1000) * (config.height / 1000);
   if (system.type === 'none') return { areaM2, priced: true, productUah: 0, installationUah: 0, totalUah: 0 };
@@ -261,7 +285,8 @@ export function price(config, { installation }, rates) {
   // Fixed glazing is priced by its own area rate (owner 2026-12-25).
   const usdM2 = system.type === 'fixed' ? rates.fixedUsdM2
     : (rates.systemUsdM2?.[system.id] ?? rates.productUsdM2 * rates.multipliers[system.type])
-      + (glassMmOf(system, config.height) !== system.glassMm ? rates.thickGlassUsdM2 ?? 0 : 0);
+      + (glassMmOf(system, config.height) !== system.glassMm ? rates.thickGlassUsdM2 ?? 0 : 0)
+      + (isUnit(system) ? rates.unitUsdM2?.[unit] ?? 0 : 0);
   const productUah = Math.round(areaM2 * usdM2 * rates.usdRateUah);
   // Guillotines are installed at their own m² rate (owner 2026-12-26).
   const installUsdM2 = rates.installationByTypeUsdM2?.[system.type] ?? rates.installationUsdM2;
@@ -375,14 +400,12 @@ export function finishes(walls, state, table, usdRateUah) {
  */
 export function project(state, rates) {
   const ids = SHAPES[state.shape] ?? SHAPES.straight;
-  const limit = Math.min(...ids.map((id) => getSystem(state.walls[id].system).maxHeight));
-  const height = clamp(toInt(state.height, 2500), LIMITS.minHeight, limit);
-  // Opposite walls of one footprint have one length.
-  const same = { back: 'front', right: ids.includes('left') ? 'left' : 'right' };
+  // Every opening has its own size; `state.height` serves the walls that have none of their own.
   const walls = ids.map((id) => {
-    const config = normalize({ ...state.walls[id], width: state.walls[same[id] ?? id].width, height, park: parkOf(id, ids, state.walls) });
+    const config = normalize({ ...state.walls[id], height: state.walls[id].height ?? state.height, park: parkOf(id, ids, state.walls) });
     return { id, ...config, price: price(config, state, rates) };
   });
+  const height = Math.max(...walls.map((w) => w.height));
   const priced = walls.every((w) => w.price.priced);
   const sum = (key) => walls.reduce((total, w) => total + (w.price[key] ?? 0), 0);
   const chosen = hardware(walls, state, rates.hardware, rates.usdRateUah);
