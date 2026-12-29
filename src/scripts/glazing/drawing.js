@@ -17,6 +17,11 @@ export function drawingSvg(cfg, emptyText = '', fixators = null) {
     for (const d of [-0.45, 0.45]) line(x2, y2, x2 - head * Math.cos(a + d), y2 - head * Math.sin(a + d));
   };
 
+  /** A red cross on a part that does not move. */
+  const cross = (x, y, half) => {
+    for (const d of [-1, 1]) out.push(`<line class="fixed" x1="${x - half}" y1="${y - d * half}" x2="${x + half}" y2="${y + d * half}" stroke="#c0392b" stroke-width="${u * 0.6}" stroke-linecap="round"/>`);
+  };
+
   if (type === 'none') {
     out.push(`<rect x="0" y="0" width="${W}" height="${H}" fill="none" stroke="#8a948f" stroke-width="${u * 0.3}" stroke-dasharray="${u * 1.5} ${u}"/>`);
     text(W / 2, H / 2, emptyText, 3);
@@ -53,23 +58,26 @@ export function drawingSvg(cfg, emptyText = '', fixators = null) {
     // vertical profile between two sliding sashes
     if (type === 'sliding' && i) out.push(`<rect x="${x - u * 0.55}" y="0" width="${u * 1.1}" height="${H}" fill="#3a4440"/>`);
     if (type === 'fixed') {
-      text(x + sw / 2, H / 2, i + 1, 2.6, 'font-weight="700"');
+      text(x + sw / 2, H * 0.3, i + 1, 2.6, 'font-weight="700"');
+      cross(x + sw / 2, H * 0.55, Math.min(sw, H) * 0.12);
     } else if (type === 'guillotine') {
       line(x, H / 3, x + sw, H / 3);
       line(x, (H * 2) / 3, x + sw, (H * 2) / 3);
-      // SVG y grows downwards: the arrows show where the moving sashes go.
-      if (cfg.lift === 'up') {
-        arrow(x + sw / 2, H * 0.86, x + sw / 2, H * 0.54);
-        arrow(x + sw / 2, H * 0.55, x + sw / 2, H * 0.2);
-      } else {
-        arrow(x + sw / 2, H * 0.14, x + sw / 2, H * 0.46);
-        arrow(x + sw / 2, H * 0.45, x + sw / 2, H * 0.8);
+      // SVG y grows downwards. Two panels move, with arrows where they go; the third is fixed:
+      // the top one when the others rise to it, the bottom one when they come down to it.
+      const up = cfg.lift === 'up';
+      for (const level of up ? [1, 2] : [0, 1]) {
+        const [from, to] = [(level + 0.2) / 3, (level + 0.8) / 3];
+        arrow(x + sw / 2, H * (up ? to : from), x + sw / 2, H * (up ? from : to));
       }
+      cross(x + sw / 2, H * (up ? 1 / 6 : 5 / 6), Math.min(sw, H / 3) * 0.3);
     } else {
       const toLeft = opening === 'left' || (opening === 'center' && i < Math.ceil(n / 2));
       const dir = toLeft ? -1 : 1;
       const mid = x + sw / 2;
       arrow(mid - dir * sw * 0.28, H / 2, mid + dir * sw * 0.28, H / 2);
+      // A wall that can be pushed either way says so; from the centre or towards a corner there is one way.
+      if (opening !== 'center' && !cfg.park) arrow(mid + dir * sw * 0.28, H / 2, mid - dir * sw * 0.28, H / 2);
       text(mid, H / 2 - u * 2, i + 1, 2.6, 'font-weight="700"');
     }
     text(x + sw / 2, H + u * 3.5, Math.round(sw), n > 8 ? 1.6 : 2);
