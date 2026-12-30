@@ -748,10 +748,10 @@ function init(root) {
         ${paid(O.paid)}${paid(O.received)}
         <div class="gz-offer-small gz-offer-foot">${O.footnotes.map((t) => `<p>${t}</p>`).join('')}<p>${T.printLink}: <a href="${shareUrl()}">${shareUrl()}</a></p></div>
       `, 'is-blank is-last')}`;
-    await showSheet(sheet);
+    await showSheet(sheet, `KP-SpaceGlass-${number}.pdf`);
   };
   /** Shows a printable A4 sheet (the offer or the glass list) over the page. */
-  const showSheet = async (sheet) => {
+  const showSheet = async (sheet, name) => {
     sheet.style.setProperty('--z', String(Math.min(1, (window.innerWidth - 12) / 794)));
     // Chrome and Safari on iPhone enlarge text to the phone's settings after the page is shown, which
     // breaks the A4 layout. Set from script: the CSS build drops the -webkit- form iOS reads.
@@ -766,10 +766,14 @@ function init(root) {
     document.body.classList.add('gz-offer-open');
     const ready = () => Promise.all([...sheet.querySelectorAll('img')].map((img) => img.decode().catch(() => {})));
     sheet.querySelector('[data-offer-close]').addEventListener('click', closeOffer);
-    sheet.querySelector('[data-offer-print]').addEventListener('click', async () => {
-      await ready();
-      window.print();
-    });
+    // The file is made as soon as the sheet is shown: the phone opens its share menu only on a
+    // tap with nothing to wait for.
+    const save = sheet.querySelector('[data-offer-print]');
+    let file = null;
+    let pdf = null;
+    save.disabled = true;
+    save.textContent = T.pdfBusy;
+    save.addEventListener('click', () => (file ? pdf.deliver(file) : window.print()));
     await ready();
     // Every page is one A4 sheet: a longer one (several walls) is scaled to fit. Checked again when
     // the text changes size later, as a phone browser may do, so nothing is ever cut off.
@@ -788,6 +792,16 @@ function init(root) {
       for (const child of fit.children) watch.observe(child);
     }
     sheet.scrollTop = 0;
+    try {
+      await document.fonts.ready;
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      pdf = await import('./pdf.js');
+      file = await pdf.sheetPdf(sheet, name);
+    } catch (error) {
+      console.warn('PDF file not built, the print dialog is left', error);
+    }
+    save.disabled = false;
+    save.textContent = T.pdf;
   };
   $$('[data-pdf]').forEach((button) => button.addEventListener('click', openOffer));
 
@@ -825,7 +839,7 @@ function init(root) {
       <div class="gz-offer-tools"><button type="button" class="button button--mint" data-offer-print>${T.pdf}</button>
       <button type="button" class="button button--outline" data-offer-close>${T.close}</button></div>
       <section class="gz-offer-page"><div class="gz-offer-body" style="top:40px"><div class="gz-offer-fit"><h1>${T.gs.title}</h1><p>${new Date().toLocaleDateString('uk-UA')} · <a href="${shareUrl()}">${shareUrl()}</a></p>${body}<p class="gz-offer-small">${T.gs.check}</p></div></div></section>`;
-    showSheet(sheet);
+    showSheet(sheet, 'SpaceGlass-glass.pdf');
   };
   // The sheet is for Space Glass itself: the button appears on a device once opened with ?work.
   let workshop = new URLSearchParams(location.search).has('work');

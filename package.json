@@ -39,6 +39,8 @@
   },
   "dependencies": {
     "astro": "^7.1.0",
+    "html2canvas-pro": "^2.8.0",
+    "jspdf": "^4.2.1",
     "libphonenumber-js": "1.13.14",
     "three": "0.188.0"
   },
