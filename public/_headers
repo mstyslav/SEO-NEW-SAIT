@@ -31,6 +31,13 @@
 /deploy-version.txt
   Cache-Control: no-store
 
+# Security headers for every page. HSTS is cached by browsers for a year, so HTTPS must stay on; includeSubDomains and
+# preload are left out on purpose (subdomains are not verified). The CSP only restricts framing, <base> and plugins:
+# it does not limit scripts or styles, so analytics, ads and forms are unaffected.
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
+  Strict-Transport-Security: max-age=31536000
+  X-Frame-Options: SAMEORIGIN
+  Content-Security-Policy: frame-ancestors 'self'; base-uri 'self'; object-src 'none'
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
